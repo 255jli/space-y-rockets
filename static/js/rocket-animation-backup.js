@@ -1,5 +1,5 @@
 /**
- * SpaceY silo scene — loads parts A-D then starts
+ * SpaceY silo scene — perf helpers + modules A-D
  */
 async function loadText(path) {
   const res = await fetch(new URL(path, import.meta.url).href);
@@ -8,6 +8,12 @@ async function loadText(path) {
 }
 
 (async () => {
+  // Perf first so modules can read window.__spaceYPerf
+  try {
+    (0, eval)(await loadText('lunar-silo-perf.js'));
+  } catch (e) {
+    console.warn('[SpaceY Silo] perf helpers skipped', e);
+  }
   const parts = ['lunar-silo-a.js', 'lunar-silo-b.js', 'lunar-silo-c.js', 'lunar-silo-d.js'];
   let code = '';
   for (const p of parts) {
