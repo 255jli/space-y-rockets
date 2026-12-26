@@ -3,6 +3,7 @@ let currentLanguage = 'en';
 const translations = {
     en: {
         catalogEyebrow: '01 / FLEET',
+        parodyNotice: 'Fictional parody; not affiliated with real aerospace companies. No real vehicles are sold, launched, or delivered; missions are simulated and demo payments are not processed.',
         catalogTitle: 'Choose a vehicle',
         availableVehicles: 'Available for simulation:',
         selectVehicle: 'Select vehicle',
@@ -14,7 +15,7 @@ const translations = {
         quantityDecrease: 'Decrease quantity',
         quantityIncrease: 'Increase quantity',
         destinationLabel: 'Landing coordinates',
-        mapHint: 'Select a point on the map.',
+        mapHint: 'Click a point or use the arrow keys to move the target. Press Enter or Space to select its current position.',
         fuelConsent: 'I agree that my satellite may be used as fuel in an emergency.',
         coordinatesLabel: 'TARGET COORDINATES',
         noLocation: 'No destination selected',
@@ -45,6 +46,7 @@ const translations = {
     },
     ru: {
         catalogEyebrow: '01 / КАТАЛОГ',
+        parodyNotice: 'Вымышленный пародийный проект, не связанный с реальными аэрокосмическими компаниями. Настоящие аппараты не продаются, не запускаются и не доставляются; полёты — симуляция, оплата не проводится.',
         catalogTitle: 'Выберите аппарат',
         availableVehicles: 'Доступно для симуляции:',
         selectVehicle: 'Выбрать аппарат',
@@ -56,7 +58,7 @@ const translations = {
         quantityDecrease: 'Уменьшить количество',
         quantityIncrease: 'Увеличить количество',
         destinationLabel: 'Координаты доставки',
-        mapHint: 'Выберите точку на карте.',
+        mapHint: 'Щёлкните по карте или перемещайте цель стрелками. Нажмите Enter или пробел, чтобы выбрать текущую точку.',
         fuelConsent: 'Согласен: при аварии мой спутник может быть использован как топливо.',
         coordinatesLabel: 'КООРДИНАТЫ ЦЕЛИ',
         noLocation: 'Место доставки не выбрано',
@@ -87,6 +89,7 @@ const translations = {
     },
     zh: {
         catalogEyebrow: '01 / 航天器',
+        parodyNotice: '这是虚构的讽刺作品，与任何真实航天公司无关。我们不销售、发射或运送真实航天器；所有飞行均为模拟，演示付款不会实际扣款。',
         catalogTitle: '选择航天器',
         availableVehicles: '可供模拟的配置：',
         selectVehicle: '选择航天器',
@@ -98,7 +101,7 @@ const translations = {
         quantityDecrease: '减少数量',
         quantityIncrease: '增加数量',
         destinationLabel: '投送坐标',
-        mapHint: '在地图上选择位置。',
+        mapHint: '点击地点或使用方向键移动目标，然后按 Enter 或空格选择当前位置。',
         fuelConsent: '我同意在发生紧急情况时将我的卫星用作燃料。',
         coordinatesLabel: '目标坐标',
         noLocation: '尚未选择目的地',

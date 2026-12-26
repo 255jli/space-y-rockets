@@ -8,7 +8,16 @@ SpaceY can run as a Flask application or be exported as a static site.
 2. Run `python freeze.py` from the project root.
 3. Publish the generated `dist/` directory on a static host.
 
-The static export includes the frontend and local media. Three.js and Orbitron are loaded from CDNs, so visitors need an internet connection for those resources.
+The static export includes the frontend and local media. Three.js and fonts are loaded from CDNs, and the customer counter uses Firebase, so visitors need an internet connection for those resources. Flask API routes are not available on static hosting.
+
+### GitHub Pages
+
+The `Publish to GitHub Pages` workflow builds the static export and deploys it
+when changes are pushed to `main`. In the repository settings, set **Pages →
+Build and deployment → Source** to **GitHub Actions**. The build uses relative
+URLs so the site also works under the repository subpath used by project Pages.
+
+To publish manually, run `python freeze.py` and publish `dist/`.
 
 ## Flask hosting
 

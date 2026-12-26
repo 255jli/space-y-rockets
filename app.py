@@ -3,7 +3,6 @@ SpaceY Rockets - Шуточный веб-сайт
 ====================================
 
 Пародийный сайт для "покупки" космических ракет.
-Владелец: Elan Mask (не путать с реальными людьми!)
 
 Стек:
 - Backend: Python 3.8+, Flask
@@ -30,6 +29,7 @@ app = Flask(__name__)
 # Конфигурация для Frozen-Flask (генерация статического сайта)
 app.config['FREEZER_DESTINATION'] = 'dist'
 app.config['FREEZER_STATIC_IGNORE'] = ['*.db', '*.sqlite']
+app.config['FREEZER_RELATIVE_URLS'] = True
 
 
 # =============================================================================
@@ -139,7 +139,6 @@ def internal_error(error):
 if __name__ == '__main__':
     print("\n" + "=" * 60)
     print("🚀 SpaceY Rockets - Limited Edition")
-    print("   by Elan Mask")
     print("=" * 60)
     print("\n📡 Server starting...")
     print("🌐 Open in browser: http://localhost:8000")

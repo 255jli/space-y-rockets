@@ -25,7 +25,10 @@
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.repeat.set(5, 5);
         resolve(t);
-      }, undefined, () => resolve(null));
+      }, undefined, (error) => {
+        console.warn('[SpaceY] Station scale texture could not be loaded:', url, error);
+        resolve(null);
+      });
     });
   }
 
@@ -67,7 +70,12 @@
     const count = 2800;
     const positions = new Float32Array(count * 3);
     const velocities = new Float32Array(count * 3);
-    const radius = Math.max(0.35, (stationScale || 0.012) * 55);
+    const bounds = new THREE.Box3().setFromObject(stationRoot);
+    const radius = Math.max(
+      bounds.getSize(new THREE.Vector3()).length() * 0.22,
+      (stationScale || 0.012) * 55
+    );
+    const dustCenter = stationRoot.getWorldPosition(new THREE.Vector3());
     for (let i = 0; i < count; i++) {
       const r = radius * (0.15 + Math.pow(Math.random(), 0.55) * 0.85);
       const theta = Math.random() * Math.PI * 2;
@@ -86,7 +94,8 @@
       depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending
     });
     const dust = new THREE.Points(geo, mat);
-    stationRoot.add(dust);
+    dust.position.copy(dustCenter);
+    stationRoot.parent.add(dust);
 
     return {
       update(delta) {
@@ -106,6 +115,12 @@
         }
         geo.attributes.position.needsUpdate = true;
         mat.opacity = 0.42 + 0.18 * Math.sin(performance.now() * 0.0007);
+      },
+      dispose() {
+        dust.removeFromParent();
+        geo.dispose();
+        mat.dispose();
+        Object.values(maps).forEach((texture) => texture && texture.dispose());
       }
     };
   }

@@ -3,6 +3,7 @@
     if (!canvas || !window.THREE) return;
 
     const THREE = window.THREE;
+    const staticRoot = new URL('../', document.currentScript.src);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
     camera.position.z = 4.2;
@@ -78,7 +79,7 @@
 
     const textureLoader = new THREE.TextureLoader();
     textureLoader.load(
-        '/static/images/earth/moon_1024.jpg',
+        new URL('images/earth/moon_1024.jpg', staticRoot).href,
         texture => {
             texture.encoding = THREE.sRGBEncoding;
             texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());

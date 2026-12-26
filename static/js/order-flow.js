@@ -12,14 +12,45 @@ let selectedRocket = null;
 let targetLatitude = null;
 let targetLongitude = null;
 let paymentStepActive = false;
+let customerCounterLanguage = 'ru';
 let customerCounterValue = null;
 let renderedCustomerCounterValue = null;
 let customerCounterStatus = null;
-const CUSTOMER_COUNTER_STATUS_MESSAGES = {
-    loading: 'Загрузка счётчика клиентов…',
-    updating: 'Обновляем счётчик…',
-    error: 'Не удалось обновить счётчик. Попробуйте позже.',
-    unavailable: 'Счётчик сейчас недоступен.'
+const CUSTOMER_COUNTER_COPY = {
+    ru: {
+        languageLabel: 'Язык счётчика',
+        prompt: 'Если вам понравилась доставка и вы довольны, нажмите на счётчик по одному разу за каждого довольного человека.',
+        counterAria: 'Счётчик довольных клиентов',
+        heading: 'У нас теперь (счётчик ниже)',
+        incrementAria: 'Увеличить счётчик довольных клиентов',
+        suffix: 'довольных клиентов',
+        proof: 'Да, это настоящий счётчик',
+        footnote: 'Ваш отзыв очень важен. Но абсолютно бесполезен',
+        return: 'Вернуться',
+        status: {
+            loading: 'Загрузка счётчика клиентов…',
+            updating: 'Обновляем счётчик…',
+            error: 'Не удалось обновить счётчик. Попробуйте позже.',
+            unavailable: 'Счётчик сейчас недоступен.'
+        }
+    },
+    en: {
+        languageLabel: 'Counter language',
+        prompt: 'If you enjoyed the delivery, click the counter once for each person who is happy with it.',
+        counterAria: 'Satisfied customer counter',
+        heading: 'Our current total (see below)',
+        incrementAria: 'Increase the satisfied customer count',
+        suffix: 'satisfied customers',
+        proof: 'Yes, this is a real counter',
+        footnote: 'Your feedback is very important. But completely useless',
+        return: 'Return',
+        status: {
+            loading: 'Loading customer counter…',
+            updating: 'Updating the counter…',
+            error: 'Could not update the counter. Please try again.',
+            unavailable: 'The counter is currently unavailable.'
+        }
+    }
 };
 
 function messages() {
@@ -44,13 +75,37 @@ function updateCustomerCounterStatus(statusKey) {
     if (!status || !message) return;
     status.hidden = !statusKey;
     status.classList.toggle('is-busy', statusKey === 'loading' || statusKey === 'updating');
-    message.textContent = statusKey ? CUSTOMER_COUNTER_STATUS_MESSAGES[statusKey] : '';
+    message.textContent = statusKey ? CUSTOMER_COUNTER_COPY[customerCounterLanguage].status[statusKey] : '';
+}
+
+function setCustomerCounterLanguage(language) {
+    if (!Object.prototype.hasOwnProperty.call(CUSTOMER_COUNTER_COPY, language)) return;
+    customerCounterLanguage = language;
+    const copy = CUSTOMER_COUNTER_COPY[customerCounterLanguage];
+    const endCard = document.getElementById('cinemaEndCard');
+    if (endCard) endCard.lang = language;
+
+    document.querySelectorAll('[data-counter-copy]').forEach(element => {
+        element.textContent = copy[element.dataset.counterCopy];
+    });
+    document.querySelectorAll('[data-counter-copy-aria]').forEach(element => {
+        element.setAttribute('aria-label', copy[element.dataset.counterCopyAria]);
+    });
+    document.getElementById('customerCounterButton')
+        ?.setAttribute('aria-label', copy.incrementAria);
+    document.querySelectorAll('[data-counter-language]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.counterLanguage === language));
+    });
+
+    updateCustomerCounterStatus(customerCounterStatus);
+    renderCustomerCounter();
 }
 
 function renderCustomerCounter() {
     const output = document.getElementById('customerCounterValue');
     if (!output || customerCounterValue === null) return;
-    const formattedValue = new Intl.NumberFormat(document.documentElement.lang || 'en')
+    const locale = customerCounterLanguage === 'ru' ? 'ru-RU' : 'en-US';
+    const formattedValue = new Intl.NumberFormat(locale)
         .format(customerCounterValue);
     const animate = renderedCustomerCounterValue !== null &&
         renderedCustomerCounterValue !== customerCounterValue &&
@@ -284,12 +339,19 @@ function editDelivery() {
 
 function returnToHome() {
     window.stopRocketAnimation?.();
-    window.location.assign('/');
+    window.location.assign(new URL('../../', import.meta.url).href);
 }
 
 function initializeOrderFlow() {
     const nameEl = document.getElementById('selectedRocketName');
     if (nameEl) nameEl.textContent = messages().noVehicle;
+
+    document.querySelectorAll('[data-counter-language]').forEach(button => {
+        button.addEventListener('click', () => {
+            setCustomerCounterLanguage(button.dataset.counterLanguage);
+        });
+    });
+    setCustomerCounterLanguage('ru');
 
     document.querySelectorAll('[data-select-rocket]').forEach(button => {
         button.addEventListener('click', () => selectRocket(button));
@@ -319,13 +381,45 @@ function initializeOrderFlow() {
 
     const map = document.getElementById('worldMap');
     if (map) {
-        map.addEventListener('click', event => selectLocation(event.clientX, event.clientY));
+        let keyboardX = 0.5;
+        let keyboardY = 0.5;
+
+        map.addEventListener('focus', () => {
+            keyboardX = targetLongitude === null ? 0.5 : (targetLongitude + 180) / 360;
+            keyboardY = targetLatitude === null ? 0.5 : (90 - targetLatitude) / 180;
+        });
+        map.addEventListener('click', event => {
+            const bounds = map.getBoundingClientRect();
+            keyboardX = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+            keyboardY = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+            selectLocation(event.clientX, event.clientY);
+        });
         map.addEventListener('keydown', event => {
             if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 const bounds = map.getBoundingClientRect();
-                selectLocation(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+                selectLocation(
+                    bounds.left + keyboardX * bounds.width,
+                    bounds.top + keyboardY * bounds.height
+                );
+                return;
             }
+
+            const step = event.shiftKey ? 0.05 : 0.02;
+            if (event.key === 'ArrowLeft') keyboardX -= step;
+            else if (event.key === 'ArrowRight') keyboardX += step;
+            else if (event.key === 'ArrowUp') keyboardY -= step;
+            else if (event.key === 'ArrowDown') keyboardY += step;
+            else return;
+
+            event.preventDefault();
+            keyboardX = Math.max(0, Math.min(1, keyboardX));
+            keyboardY = Math.max(0, Math.min(1, keyboardY));
+            const bounds = map.getBoundingClientRect();
+            selectLocation(
+                bounds.left + keyboardX * bounds.width,
+                bounds.top + keyboardY * bounds.height
+            );
         });
     }
 

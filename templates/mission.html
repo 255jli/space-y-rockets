@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="SpaceY Mission Simulator — choose a vehicle and launch.">
+    <meta name="description" content="SpaceY is a fictional parody mission simulator. All flights are simulated; no real vehicles are sold or delivered, and demo payments are not processed.">
     <title>SpaceY — Mission Simulator</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,15 +16,15 @@
 
     <header class="spx-header is-scrolled mission-header">
         <div class="spx-header-inner">
-            <a class="spx-logo" href="/" aria-label="SpaceY">
+            <a class="spx-logo" href="{{ url_for('index') }}" aria-label="SpaceY">
                 <span class="spx-logo-word">SPACE</span>
                 <img class="spx-logo-y" src="{{ url_for('static', filename='css/word_Y.svg') }}" alt="">
             </a>
             <nav class="spx-nav" aria-label="Primary">
-                <a href="/" class="spx-nav-link">HOME</a>
+                <a href="{{ url_for('index') }}" class="spx-nav-link">HOME</a>
                 <a href="#delivery" class="spx-nav-link">FLEET</a>
             </nav>
-            <a class="spx-cta spx-cta--compact" href="/">BACK TO LANDING</a>
+            <a class="spx-cta spx-cta--compact" href="{{ url_for('index') }}">BACK TO LANDING</a>
         </div>
     </header>
 
@@ -34,6 +34,7 @@
 
     <!-- 3D animation overlay -->
     <div id="animationContainer" class="animation-container" style="display: none;" role="dialog" aria-modal="true" aria-label="Cinematic flight simulation">
+        <div class="cinema-backup-badge" aria-label="Запасная анимация">ЗАПАСНАЯ</div>
         <canvas id="globeCanvas"></canvas>
         <div class="cinema-loading is-visible" role="status" aria-live="polite">
             <p class="cinema-loading-text">Preparing flight…</p>
@@ -45,31 +46,35 @@
         <button class="cinema-loading-return" type="button" data-return-home>Return to landing page</button>
         <div id="cinemaWhiteout" class="cinema-whiteout"></div>
         <div id="cinemaBlackout" class="cinema-blackout"></div>
-        <section id="cinemaEndCard" class="cinema-end-card">
-            <p class="customer-counter-prompt">
+        <section id="cinemaEndCard" class="cinema-end-card" lang="ru">
+            <div class="customer-counter-language" role="group" aria-label="Язык счётчика" data-counter-copy-aria="languageLabel">
+                <button type="button" data-counter-language="ru" aria-pressed="true">RU</button>
+                <button type="button" data-counter-language="en" aria-pressed="false">EN</button>
+            </div>
+            <p class="customer-counter-prompt" data-counter-copy="prompt">
                 Если вам понравилась доставка и вы довольны, вы можете нажать на счётчик столько раз, за скольких людей вы довольны.
             </p>
-            <div class="customer-counter" aria-label="Счётчик довольных клиентов">
-                <p class="customer-counter-heading">У нас теперь (счётчик ниже)</p>
+            <div class="customer-counter" aria-label="Счётчик довольных клиентов" data-counter-copy-aria="counterAria">
+                <p class="customer-counter-heading" data-counter-copy="heading">У нас теперь (счётчик ниже)</p>
                 <button id="customerCounterButton" class="customer-counter-value" type="button" aria-label="Увеличить счётчик довольных клиентов" disabled>
                     <span id="customerCounterValue" class="customer-counter-digits" aria-live="polite">…</span>
                 </button>
-                <p class="customer-counter-suffix">довольных клиентов</p>
+                <p class="customer-counter-suffix" data-counter-copy="suffix">довольных клиентов</p>
             </div>
-            <p class="customer-counter-proof">Да, это настоящий счётчик</p>
-            <p class="customer-counter-footnote">Ваш отзыв очень важен. Но абсолютно бесполезен</p>
+            <p class="customer-counter-proof" data-counter-copy="proof">Да, это настоящий счётчик</p>
+            <p class="customer-counter-footnote" data-counter-copy="footnote">Ваш отзыв очень важен. Но абсолютно бесполезен</p>
             <p id="customerCounterStatus" class="customer-counter-status" role="status" aria-live="polite" hidden>
                 <span class="customer-counter-status-indicator" aria-hidden="true"></span>
                 <span id="customerCounterStatusMessage"></span>
             </p>
-            <button class="btn btn-primary" type="button" data-return-home>Return</button>
+            <button class="btn btn-primary" type="button" data-return-home data-counter-copy="return">Вернуться</button>
         </section>
     </div>
 
     <footer class="spx-footer">
         <div class="spx-footer-inner">
             <p class="spx-footer-brand">SPACEY</p>
-            <p class="spx-footer-note">SpaceY is a fictional satirical project. No vehicles are sold or delivered.</p>
+            <p class="spx-footer-note">SpaceY is a fictional parody project and is not affiliated with any real aerospace company. No real vehicles are sold, launched, or delivered; all missions are simulated. Demo payments are never processed.</p>
             <p class="spx-footer-copy">&copy; 2026 SpaceY</p>
         </div>
     </footer>
@@ -78,6 +83,6 @@
     <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script type="module" src="{{ url_for('static', filename='js/order-flow.js') }}"></script>
-    <script type="module" src="{{ url_for('static', filename='js/rocket-animation.js') }}"></script>
+    <script type="module" src="{{ url_for('static', filename='js/rocket-animation-backup.js') }}"></script>
 </body>
 </html>

@@ -619,6 +619,8 @@ button {
    ============================================================================= */
 
 .mission-page {
+    --muted: rgba(255, 255, 255, 0.72);
+    --line: rgba(255, 255, 255, 0.14);
     background: #08090d;
 }
 
@@ -682,6 +684,7 @@ button {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    min-height: 42px;
     padding: 11px 0 0;
     border: 0;
     border-top: 1px solid var(--line);
@@ -737,12 +740,60 @@ button {
 
 .order-section {
     background: #08090d;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.order-section.section {
+    padding: clamp(64px, 8vw, 112px) 0;
+}
+
+.order-section .section-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px 24px;
+    max-width: 1280px;
+    margin: 0 auto 22px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.mission-parody-notice {
+    max-width: 1280px;
+    margin: 0 auto 32px;
+    padding: 12px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-left: 3px solid rgba(255, 255, 255, 0.56);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.order-section .section-header .eyebrow {
+    grid-column: 1 / -1;
+}
+
+.order-section .section-title {
+    grid-column: 1;
+    margin: 0;
+    font-size: clamp(32px, 4vw, 48px);
+}
+
+.order-section .section-subtitle {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    padding-bottom: 5px;
+    text-align: right;
 }
 
 .order-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.75fr);
-    gap: 28px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.75fr);
+    gap: clamp(20px, 2.4vw, 36px);
     align-items: start;
 }
 
@@ -760,38 +811,44 @@ button {
 }
 
 .order-choice-count {
-    color: #fff;
+    min-width: 34px;
+    padding: 4px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    color: rgba(255, 255, 255, 0.76);
     font-size: 12px;
     letter-spacing: 0.08em;
+    text-align: center;
 }
 
 .rockets-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 14px;
 }
 
 .rocket-card {
     position: relative;
     display: flex;
-    min-height: 210px;
+    min-height: 216px;
     flex-direction: column;
     border: 1px solid var(--line);
-    border-radius: 10px;
-    background: rgba(17, 19, 26, 0.72);
-    padding: 18px;
-    transition: background 0.2s ease, border-color 0.2s ease;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025);
+    padding: 20px;
+    transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
 }
 
 .rocket-card:hover {
     border-color: rgba(255, 255, 255, 0.4);
-    background: #141414;
+    background: rgba(255, 255, 255, 0.055);
+    transform: translateY(-2px);
 }
 
 .rocket-card.is-selected {
-    background: #171717;
-    border-color: var(--signal);
-    box-shadow: inset 0 0 0 1px var(--signal);
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.88);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.52);
 }
 
 .rocket-header {
@@ -824,16 +881,17 @@ button {
 
 .delivery-form {
     position: sticky;
-    top: 96px;
+    top: 88px;
     max-height: calc(100vh - 112px);
     max-height: calc(100svh - 112px);
     overflow-y: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    padding: 22px;
-    border: 1px solid rgba(240, 240, 250, 0.34);
-    border-radius: 10px;
-    background: rgba(17, 19, 26, 0.98);
+    padding: clamp(18px, 2vw, 26px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    background: rgba(14, 15, 20, 0.98);
+    box-shadow: 0 20px 56px rgba(0, 0, 0, 0.28);
 }
 
 .delivery-form::-webkit-scrollbar {
@@ -881,11 +939,13 @@ button {
     color: var(--text);
     font-size: 15px;
     font-family: inherit;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .form-input:focus {
     outline: none;
     border-color: var(--signal);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
 }
 
 .form-hint {
@@ -1155,6 +1215,7 @@ button {
 
 .payment-actions {
     display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: 10px;
     margin-top: 18px;
 }
@@ -1246,6 +1307,22 @@ button {
     display: block;
     width: 100%;
     height: 100%;
+}
+
+.cinema-backup-badge {
+    position: absolute;
+    z-index: 6;
+    top: max(18px, env(safe-area-inset-top));
+    left: max(18px, env(safe-area-inset-left));
+    padding: 7px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    background: rgba(3, 5, 10, 0.72);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    pointer-events: none;
 }
 
 .cinema-whiteout,
@@ -1379,6 +1456,43 @@ button {
 .cinema-end-card.is-visible {
     opacity: 1;
     visibility: visible;
+}
+
+.customer-counter-language {
+    position: absolute;
+    z-index: 5;
+    top: max(20px, env(safe-area-inset-top));
+    right: max(20px, env(safe-area-inset-right));
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 3px;
+    background: rgba(3, 5, 10, 0.72);
+}
+
+.customer-counter-language button {
+    min-width: 40px;
+    min-height: 34px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.customer-counter-language button[aria-pressed="true"] {
+    border-color: rgba(255, 255, 255, 0.7);
+    background: #fff;
+    color: #08090d;
+}
+
+.customer-counter-language button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
 }
 
 .cinema-end-card > p {
@@ -1629,6 +1743,11 @@ button {
     .payment-fields {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    .payment-actions {
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    }
+
 }
 
 @media (min-width: 1800px) {
@@ -1709,12 +1828,36 @@ button {
         font-size: 13px;
     }
 
+    .order-section .section-header {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        margin-bottom: 18px;
+        padding-bottom: 18px;
+    }
+
+    .mission-parody-notice {
+        margin-bottom: 24px;
+        padding: 11px 13px;
+        font-size: 11px;
+    }
+
+    .order-section .section-subtitle {
+        grid-column: 1;
+        grid-row: auto;
+        padding: 0;
+        text-align: left;
+    }
+
     .rockets-grid {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .delivery-form {
         padding: 16px;
+    }
+
+    .payment-actions {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .map-readout {
