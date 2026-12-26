@@ -1,25 +1,58 @@
 function updateHatch(elapsed) {
+  if (!hatchDoorLeft || !hatchDoorRight) return;
   const open = smoothstep01(elapsed / HATCH_OPEN_SECONDS);
-  const slide = open * (HATCH_HALF + 0.22);
-  hatchDoorLeft.position.copy(HATCH_POSITION).addScaledVector(HATCH_NORMAL, 0.07 + open * 0.1).addScaledVector(HATCH_RIGHT, -HATCH_HALF * 0.5 - slide);
-  hatchDoorRight.position.copy(HATCH_POSITION).addScaledVector(HATCH_NORMAL, 0.07 + open * 0.1).addScaledVector(HATCH_RIGHT, HATCH_HALF * 0.5 + slide);
-  if (hatchRing) { hatchRing.scale.setScalar(1 + open * 0.07); hatchRing.material.opacity = 0.45 - open * 0.2; }
+  const slide = open * (HATCH_HALF + 0.28);
+  hatchDoorLeft.position.copy(HATCH_POSITION)
+    .addScaledVector(HATCH_NORMAL, 0.08)
+    .addScaledVector(HATCH_RIGHT, -HATCH_HALF * 0.5 - slide);
+  hatchDoorRight.position.copy(HATCH_POSITION)
+    .addScaledVector(HATCH_NORMAL, 0.08)
+    .addScaledVector(HATCH_RIGHT, HATCH_HALF * 0.5 + slide);
+  if (hatchQuat) {
+    hatchDoorLeft.quaternion.copy(hatchQuat);
+    hatchDoorRight.quaternion.copy(hatchQuat);
+  }
+  if (hatchRing) {
+    hatchRing.scale.setScalar(1 + open * 0.06);
+    hatchRing.material.opacity = 0.4 - open * 0.18;
+  }
   hatchLights.forEach((obj, i) => {
-    if (obj.isLight) obj.intensity = 1.0 + 0.8 * Math.sin(elapsed * 5.5 + i);
-    else if (obj.material?.emissiveIntensity !== undefined) obj.material.emissiveIntensity = 2.0 + 1.4 * Math.sin(elapsed * 5.5 + i);
+    if (obj.isLight) obj.intensity = 0.9 + 0.7 * Math.sin(elapsed * 5 + i);
+    else if (obj.material?.emissiveIntensity !== undefined) {
+      obj.material.emissiveIntensity = 1.8 + 1.2 * Math.sin(elapsed * 5 + i);
+    }
   });
+}
+
+function getSlowestRocket() {
+  let slow = null;
+  rockets.forEach(r => {
+    if (!r.root.visible) return;
+    if (!slow || r.progress < slow.progress) slow = r;
+  });
+  return slow;
 }
 
 function updateSquadron(elapsed) {
   rockets.forEach(rocket => {
     const t = elapsed - HATCH_OPEN_SECONDS - rocket.delay;
-    if (t < 0) { rocket.root.visible = false; rocket.trail.visible = false; return; }
-    rocket.root.visible = true; rocket.trail.visible = true;
+    if (t < 0) {
+      rocket.root.visible = false;
+      rocket.trail.visible = false;
+      rocket.progress = 0;
+      return;
+    }
+    rocket.root.visible = true;
+    rocket.trail.visible = true;
     const progress = THREE.MathUtils.clamp(t * rocket.speed / FLIGHT_SECONDS, 0, 1);
+    rocket.progress = progress;
     const travel = smoothstep01(progress);
-    const lateral = HATCH_RIGHT.clone().multiplyScalar(rocket.col * 0.4).add(HATCH_UP.clone().multiplyScalar(rocket.row * 0.34));
-    const start = HATCH_POSITION.clone().add(lateral).addScaledVector(HATCH_NORMAL, 0.2);
-    rocket.root.position.copy(start).addScaledVector(EARTH_DIRECTION, travel * 27).addScaledVector(HATCH_UP, Math.sin(travel * Math.PI) * 0.5);
+    const lateral = HATCH_RIGHT.clone().multiplyScalar(rocket.col * 0.42)
+      .add(HATCH_UP.clone().multiplyScalar(rocket.row * 0.36));
+    const start = HATCH_POSITION.clone().add(lateral).addScaledVector(HATCH_NORMAL, 0.25);
+    rocket.root.position.copy(start)
+      .addScaledVector(EARTH_DIRECTION, travel * 28)
+      .addScaledVector(HATCH_UP, Math.sin(travel * Math.PI) * 0.55);
     const dir = EARTH_DIRECTION.clone().normalize();
     rocket.root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     rocket.root.rotateZ(rocket.roll);
@@ -28,29 +61,96 @@ function updateSquadron(elapsed) {
     if (rocket.history.length > n) rocket.history.pop();
     for (let i = 0; i < n; i++) {
       const sample = rocket.history[Math.min(i, rocket.history.length - 1)] || rocket.root.position;
-      const back = dir.clone().multiplyScalar(-i * 0.08);
+      const back = dir.clone().multiplyScalar(-i * 0.09);
       rocket.trailPos[i * 3] = sample.x + back.x;
       rocket.trailPos[i * 3 + 1] = sample.y + back.y;
       rocket.trailPos[i * 3 + 2] = sample.z + back.z;
     }
     rocket.trail.geometry.attributes.position.needsUpdate = true;
-    rocket.trail.material.opacity = 0.12 + (1 - progress) * 0.7;
+    rocket.trail.material.opacity = 0.1 + (1 - progress) * 0.7;
   });
 }
 
-function updateOverlays(elapsed) {
-  const whiteout = activeContainer.querySelector('.cinema-whiteout');
-  const blackout = activeContainer.querySelector('.cinema-blackout');
-  const endCard = activeContainer.querySelector('.cinema-end-card');
-  const white = smoothstep01((elapsed - HATCH_OPEN_SECONDS - FLIGHT_SECONDS - 0.12) / 1.3);
-  if (whiteout) whiteout.style.opacity = String(white);
-  if (white > 0.28 && explosionAudio && !explosionTriggered) {
-    explosionTriggered = true;
-    explosionAudio.currentTime = 0;
-    explosionAudio.play().catch(() => {});
-    try { launchAudio?.pause(); } catch (_) {}
+function updateCamera(elapsed, delta) {
+  const lockTime = WHITEOUT_START - CAM_LOCK_BEFORE_END;
+  const targetPos = new THREE.Vector3();
+  const targetLook = new THREE.Vector3();
+
+  if (elapsed < HATCH_OPEN_SECONDS * 0.85) {
+    targetPos.copy(ORBIT_CAMERA_POSITION);
+    targetLook.copy(ORBIT_CAMERA_TARGET);
+    camState.mode = 'orbit';
+  } else if (elapsed < lockTime) {
+    camState.mode = 'chase';
+    const active = rockets.filter(r => r.root.visible);
+    const center = new THREE.Vector3();
+    if (active.length) {
+      active.forEach(r => center.add(r.root.position));
+      center.multiplyScalar(1 / active.length);
+    } else {
+      center.copy(HATCH_POSITION).addScaledVector(EARTH_DIRECTION, 2);
+    }
+    targetPos.copy(center)
+      .addScaledVector(EARTH_DIRECTION, -3.2)
+      .addScaledVector(HATCH_UP, 1.4)
+      .addScaledVector(HATCH_RIGHT, 0.8);
+    targetLook.copy(center).addScaledVector(EARTH_DIRECTION, 4);
+  } else {
+    camState.mode = 'lock';
+    const slow = getSlowestRocket();
+    if (slow) {
+      const p = slow.root.position;
+      targetPos.copy(p)
+        .addScaledVector(EARTH_DIRECTION, -1.8)
+        .addScaledVector(HATCH_UP, 0.55)
+        .addScaledVector(HATCH_RIGHT, 0.35);
+      targetLook.copy(p).addScaledVector(EARTH_DIRECTION, 2.5);
+    } else {
+      targetPos.copy(EARTH_POSITION).addScaledVector(EARTH_DIRECTION, -4);
+      targetLook.copy(EARTH_POSITION);
+    }
   }
-  if (blackout) blackout.style.opacity = String(smoothstep01((elapsed - BLACKOUT_START) / 1));
+
+  const lambda = camState.mode === 'lock' ? 4.5 : camState.mode === 'chase' ? 2.2 : 3.0;
+  dampVec(camState.smoothPos, targetPos, lambda, delta);
+  dampVec(camState.smoothLook, targetLook, lambda * 1.1, delta);
+  camera.position.copy(camState.smoothPos);
+  camera.lookAt(camState.smoothLook);
+}
+
+function playExplosionsSequentially(count) {
+  if (explosionsPlayed >= count) return;
+  const playOne = () => {
+    if (disposed || explosionsPlayed >= count) return;
+    explosionsPlayed += 1;
+    if (explosionAudio) {
+      try {
+        const a = explosionAudio.cloneNode();
+        a.volume = 0.32 + Math.random() * 0.12;
+        a.play().catch(() => {});
+      } catch (_) {
+        explosionAudio.currentTime = 0;
+        explosionAudio.play().catch(() => {});
+      }
+    }
+    if (explosionsPlayed < count) setTimeout(playOne, 180 + Math.random() * 120);
+  };
+  playOne();
+}
+
+function updateOverlays(elapsed) {
+  const whiteout = activeContainer.querySelector('.cinema-whiteout') || activeContainer.querySelector('#cinemaWhiteout');
+  const blackout = activeContainer.querySelector('.cinema-blackout') || activeContainer.querySelector('#cinemaBlackout');
+  const endCard = activeContainer.querySelector('.cinema-end-card');
+  const white = smoothstep01((elapsed - WHITEOUT_START) / 1.1);
+  if (whiteout) whiteout.style.opacity = String(white);
+  if (white > 0.25 && !explosionTriggered) {
+    explosionTriggered = true;
+    try { launchAudio?.pause(); } catch (_) {}
+    playExplosionsSequentially(rockets.length || SQUADRON_COUNT);
+  }
+  const black = smoothstep01((elapsed - BLACKOUT_START) / 0.9);
+  if (blackout) blackout.style.opacity = String(black);
   if (elapsed >= END_CARD_START) endCard?.classList.add('is-visible');
 }
 
@@ -60,23 +160,23 @@ function renderFrame() {
   const elapsed = clock.elapsedTime;
   updateHatch(elapsed);
   updateSquadron(elapsed);
+  updateCamera(elapsed, delta);
   updateOverlays(elapsed);
-  if (earth) earth.rotation.y += delta * 0.012;
-  if (earthClouds) earthClouds.rotation.y += delta * 0.016;
-  moonDetailLayers.forEach((l, i) => { l.rotation.y += delta * (0.0025 + i * 0.0012); });
-  if (stationRoot) stationRoot.position.applyAxisAngle(HATCH_UP, delta * 0.035);
-  if (dustParticles) dustParticles.material.opacity = 0.3 + 0.15 * Math.sin(elapsed * 0.8);
-  camera.position.copy(ORBIT_CAMERA_POSITION).addScaledVector(HATCH_RIGHT, Math.sin(elapsed * 0.32) * 0.1);
-  camera.lookAt(ORBIT_CAMERA_TARGET);
+  if (earth) earth.rotation.y += delta * 0.01;
+  earthClouds.forEach(c => { c.rotation.y += delta * (c.userData.cloudSpeed || 0.012); });
+  moonDetailLayers.forEach((l, i) => { l.rotation.y += delta * (0.002 + i * 0.001); });
+  if (stationRoot) stationRoot.rotation.y += delta * 0.15;
+  if (dustParticles) dustParticles.material.opacity = 0.28 + 0.12 * Math.sin(elapsed * 0.7);
   renderer.render(scene, camera);
-  if (elapsed < END_CARD_START + 2.5) animationFrame = requestAnimationFrame(renderFrame);
+  if (elapsed < REPLAY_READY + 4) animationFrame = requestAnimationFrame(renderFrame);
 }
 
 function resize() {
   if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  const dprCap = window.__spaceYPerf?.DPR_CAP || 1.5;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
@@ -85,13 +185,14 @@ async function initBackupAnimation(containerId) {
   currentRunId = thisRunId;
   disposed = false;
   explosionTriggered = false;
+  explosionsPlayed = 0;
   activeContainer = document.getElementById(containerId);
   if (!activeContainer) throw new Error('Container not found');
   activeContainer.style.display = 'block';
   document.body.style.overflow = 'hidden';
   activeContainer.querySelector('.cinema-end-card')?.classList.remove('is-visible');
-  const wo = activeContainer.querySelector('.cinema-whiteout');
-  const bo = activeContainer.querySelector('.cinema-blackout');
+  const wo = activeContainer.querySelector('.cinema-whiteout') || activeContainer.querySelector('#cinemaWhiteout');
+  const bo = activeContainer.querySelector('.cinema-blackout') || activeContainer.querySelector('#cinemaBlackout');
   if (wo) wo.style.opacity = '0';
   if (bo) bo.style.opacity = '0';
   const quantity = Number(activeContainer.dataset.quantity);
@@ -101,7 +202,7 @@ async function initBackupAnimation(containerId) {
   if (thisRunId !== runId) return;
   makeEnhancedMoon(assets.moonTexture);
   makeSiloHatch();
-  makeEarth(assets.earthTexture, assets.earthCloudTexture);
+  makeEarth(assets.earthTexture, assets.cloudA, assets.cloudB);
   placeOrbitalStation(assets.stationGltf);
   makeSquadron(assets.rocketGltf, safeQuantity);
   makeHatchDust();
@@ -123,9 +224,10 @@ function stopBackupAnimation() {
   stopAudio();
   launchAudio = explosionAudio = null;
   if (renderer) { renderer.dispose(); renderer = null; }
-  scene = camera = moon = stationRoot = earth = earthClouds = dustParticles = null;
-  moonDetailLayers = []; hatchLights = []; rockets = [];
+  scene = camera = moon = stationRoot = earth = dustParticles = null;
+  earthClouds = []; moonDetailLayers = []; hatchLights = []; rockets = [];
   hatchDoorLeft = hatchDoorRight = hatchFrame = hatchPad = hatchRing = null;
+  hatchQuat = null;
   if (activeContainer) { activeContainer.style.display = 'none'; activeContainer = null; }
   document.body.style.overflow = '';
 }
