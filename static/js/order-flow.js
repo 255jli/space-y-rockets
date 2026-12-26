@@ -357,6 +357,16 @@ function initializeOrderFlow() {
         button.addEventListener('click', () => selectRocket(button));
     });
 
+    document.querySelectorAll('.rocket-card').forEach(card => {
+        const selectButton = card.querySelector('[data-select-rocket]');
+        if (!selectButton) return;
+        card.addEventListener('click', event => {
+            if (event.target instanceof Element &&
+                event.target.closest('button, a, input, select, textarea')) return;
+            selectRocket(selectButton);
+        });
+    });
+
     const quantityInput = document.getElementById('quantity');
     if (quantityInput) {
         quantityInput.addEventListener('input', updateLaunchButton);
@@ -428,11 +438,22 @@ function initializeOrderFlow() {
     document.getElementById('editDeliveryBtn')?.addEventListener('click', editDelivery);
 
     document.querySelectorAll('[data-demo-input]').forEach(input => {
+        const advanceOnInput = input.hasAttribute('data-demo-advance');
+        const nextInput = advanceOnInput
+            ? input.closest('.payment-fields')?.querySelectorAll('[data-demo-input]')[1]
+            : null;
         const showPresetText = () => {
             input.value = input.dataset.demoValue || '';
+            nextInput?.focus();
         };
         input.value = '';
         input.addEventListener('keydown', event => {
+            if (advanceOnInput &&
+                !['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+                event.preventDefault();
+                showPresetText();
+                return;
+            }
             if (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete') {
                 event.preventDefault();
                 showPresetText();
