@@ -1,5 +1,5 @@
 function makeStars() {
-  const n = 3000, pos = new Float32Array(n * 3);
+  const n = (window.__spaceYPerf?.segments?.stars)||2200, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const r = 30 + Math.random() * 100, th = Math.random() * Math.PI * 2, z = Math.random() * 2 - 1, ring = Math.sqrt(1 - z * z);
     pos[i * 3] = Math.cos(th) * ring * r;
@@ -12,7 +12,9 @@ function makeStars() {
 }
 
 function makeEnhancedMoon(moonTexture) {
-  moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 128, 96), new THREE.MeshStandardMaterial({
+  const moonSeg = (window.__spaceYPerf?.segments?.moon)||64;
+  const moonDetail = (window.__spaceYPerf?.segments?.moonDetail)||48;
+  moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, moonSeg, Math.max(32, (moonSeg * 0.75)|0)), new THREE.MeshStandardMaterial({
     map: moonTexture, color: moonTexture ? 0xffffff : 0x6a6a70, roughness: 0.97, metalness: 0.02
   }));
   moon.position.copy(MOON_POSITION);
@@ -27,7 +29,7 @@ function makeEnhancedMoon(moonTexture) {
     tex.rotation = sp[4];
     tex.center.set(0.5, 0.5);
     tex.repeat.set(1.08, 1.06);
-    const layer = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS * sp[0], 96, 64), new THREE.MeshStandardMaterial({
+    const layer = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS * sp[0], moonDetail, 32), new THREE.MeshStandardMaterial({
       map: tex, transparent: true, opacity: sp[1], depthWrite: false, roughness: 1,
       polygonOffset: true, polygonOffsetFactor: -1
     }));
@@ -125,6 +127,7 @@ function placeOrbitalStation(stationGltf) {
         if (m.roughness !== undefined) m.roughness = Math.max(0.32, Math.min(0.7, m.roughness || 0.5));
       });
     });
+    if (window.__spaceYPerf?.shareMaterials) window.__spaceYPerf.shareMaterials(stationRoot);
   } else {
     stationRoot = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.5, 16), armorMat({ color: 0xe8eaee, roughness: 0.35, metalness: 0.7 }));
@@ -140,10 +143,11 @@ function placeOrbitalStation(stationGltf) {
 }
 
 function makeEarth(earthTexture, earthCloudTexture) {
-  earth = new THREE.Mesh(new THREE.SphereGeometry(2.25, 96, 64), new THREE.MeshStandardMaterial({ map: earthTexture, roughness: 1 }));
+  const eSeg = (window.__spaceYPerf?.segments?.earth)||64;
+  earth = new THREE.Mesh(new THREE.SphereGeometry(2.25, eSeg, 48), new THREE.MeshStandardMaterial({ map: earthTexture, roughness: 1 }));
   earth.position.copy(EARTH_POSITION);
   scene.add(earth);
-  earthClouds = new THREE.Mesh(new THREE.SphereGeometry(2.28, 96, 64), new THREE.MeshLambertMaterial({ map: earthCloudTexture, transparent: true, opacity: 0.55, depthWrite: false }));
+  earthClouds = new THREE.Mesh(new THREE.SphereGeometry(2.28, eSeg, 48), new THREE.MeshLambertMaterial({ map: earthCloudTexture, transparent: true, opacity: 0.55, depthWrite: false }));
   earthClouds.position.copy(EARTH_POSITION);
   scene.add(earthClouds);
 }
