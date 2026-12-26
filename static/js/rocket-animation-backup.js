@@ -1,14 +1,20 @@
 /**
- * SpaceY silo scene — perf helpers + modules A-D
+ * SpaceY silo scene bootstrap
+ * Modules A–D are eval'd (classic script scope) — no import.meta inside them.
  */
+const __siloScriptUrl = import.meta.url;
+const __siloBase = new URL('./', __siloScriptUrl).href;
+
+// Shared by eval'd modules (must not use import.meta)
+window.__SPACEY_ASSET_ROOT = new URL('../', __siloScriptUrl).href.replace(/\/$/, '');
+
 async function loadText(path) {
-  const res = await fetch(new URL(path, import.meta.url).href);
-  if (!res.ok) throw new Error('load ' + path);
+  const res = await fetch(new URL(path, __siloBase).href);
+  if (!res.ok) throw new Error('load ' + path + ' ' + res.status);
   return res.text();
 }
 
 (async () => {
-  // Perf first so modules can read window.__spaceYPerf
   try {
     (0, eval)(await loadText('lunar-silo-perf.js'));
   } catch (e) {
