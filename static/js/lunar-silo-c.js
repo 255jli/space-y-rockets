@@ -12,7 +12,8 @@ function makeSquadron(rocketGltf, quantity) {
     root.position.copy(HATCH_POSITION);
     root.visible = false;
     scene.add(root);
-    const trailCount = 40;
+    if (window.__spaceYPerf?.shareMaterials) window.__spaceYPerf.shareMaterials(root);
+    const trailCount = (window.__spaceYPerf?.segments?.trail) || 28;
     const trailPos = new Float32Array(trailCount * 3);
     const trailGeo = new THREE.BufferGeometry();
     trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
@@ -27,7 +28,7 @@ function makeSquadron(rocketGltf, quantity) {
 }
 
 function makeHatchDust() {
-  const n = 900, pos = new Float32Array(n * 3);
+  const n = (window.__spaceYPerf?.segments?.dust) || 600, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const r = 0.25 + Math.random() * 2.2, th = Math.random() * Math.PI * 2, elev = (Math.random() - 0.25) * 0.8;
     const rx = Math.cos(th) * r, ry = Math.sin(th) * r * 0.55;
@@ -48,8 +49,16 @@ function setupRenderer(container) {
   camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 220);
   camera.position.copy(ORBIT_CAMERA_POSITION);
   camera.lookAt(ORBIT_CAMERA_TARGET);
-  renderer = new THREE.WebGLRenderer({ canvas: container.querySelector('#globeCanvas'), antialias: (window.devicePixelRatio || 1) < 2, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  const isMobile = !!(window.__spaceYPerf?.IS_MOBILE);
+  renderer = new THREE.WebGLRenderer({
+    canvas: container.querySelector('#globeCanvas'),
+    antialias: !isMobile && (window.devicePixelRatio || 1) < 1.5,
+    alpha: false,
+    powerPreference: 'high-performance'
+  });
+  const dprCap = window.__spaceYPerf?.DPR_CAP || 1.5;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+  if (window.__spaceYPerf?.applyRendererCaps) window.__spaceYPerf.applyRendererCaps(renderer);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
