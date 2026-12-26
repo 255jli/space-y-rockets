@@ -1,36 +1,40 @@
 /**
- * SpaceY — lunar silo backup scene (heavy armor / hazard style)
+ * SpaceY — lunar silo scene A (constants, materials, preload)
  */
 const THREE = window.THREE;
 const ASSET_ROOT = window.__SPACEY_ASSET_ROOT || '/static';
 
 const MOON_RADIUS = 4.6;
 const HATCH_HALF = 0.78;
-const HATCH_OPEN_SECONDS = 3.6;
+const HATCH_OPEN_SECONDS = 2.8;
 const SQUADRON_COUNT = 9;
-const FLIGHT_SECONDS = 13;
-const BLACKOUT_START = HATCH_OPEN_SECONDS + FLIGHT_SECONDS + 1.5;
-const END_CARD_START = BLACKOUT_START + 1.1;
-const STATION_ORBIT_RADIUS = MOON_RADIUS + 2.55;
-const STATION_SCALE = 0.0092;
+const FLIGHT_SECONDS = 14;
+const CAM_LOCK_BEFORE_END = 2.2;
+const WHITEOUT_START = HATCH_OPEN_SECONDS + FLIGHT_SECONDS - 0.4;
+const BLACKOUT_START = WHITEOUT_START + 2.4;
+const END_CARD_START = BLACKOUT_START + 1.0;
+const REPLAY_READY = END_CARD_START + 2.0;
 
 let renderer, scene, camera, clock, activeContainer, resizeHandler;
 let animationFrame = 0, disposed = false, runId = 0, currentRunId = 0;
 let moon, moonDetailLayers = [], hatchPad, hatchFrame, hatchDoorLeft, hatchDoorRight, hatchRing;
-let hatchLights = [], stationRoot, earth, earthClouds, rockets = [], dustParticles;
-let launchAudio, explosionAudio, explosionTriggered = false;
+let hatchLights = [], stationRoot, earth, earthClouds = [], rockets = [], dustParticles;
+let launchAudio, explosionAudio, explosionTriggered = false, explosionsPlayed = 0;
+let camState = { mode: 'orbit', smoothPos: null, smoothLook: null };
+let hatchQuat = null;
 
 const MOON_POSITION = new THREE.Vector3(0, 0, 0);
-const EARTH_POSITION = new THREE.Vector3(-8.4, -2.2, -14.8);
+const EARTH_POSITION = new THREE.Vector3(-9.5, -1.8, -16.5);
 const EARTH_DIRECTION = EARTH_POSITION.clone().sub(MOON_POSITION).normalize();
 const HATCH_NORMAL = EARTH_DIRECTION.clone();
 const HATCH_POSITION = MOON_POSITION.clone().addScaledVector(HATCH_NORMAL, MOON_RADIUS + 0.045);
 const HATCH_RIGHT = new THREE.Vector3(1, 0, 0).cross(HATCH_NORMAL).normalize();
 if (HATCH_RIGHT.lengthSq() < 0.01) HATCH_RIGHT.set(1, 0, 0);
 const HATCH_UP = new THREE.Vector3().crossVectors(HATCH_NORMAL, HATCH_RIGHT).normalize();
+
 const ORBIT_CAMERA_POSITION = HATCH_POSITION.clone()
-  .addScaledVector(HATCH_NORMAL, 6.2).addScaledVector(HATCH_RIGHT, 2.4).addScaledVector(HATCH_UP, 3.1);
-const ORBIT_CAMERA_TARGET = HATCH_POSITION.clone().addScaledVector(HATCH_NORMAL, 0.4);
+  .addScaledVector(HATCH_NORMAL, 5.5).addScaledVector(HATCH_RIGHT, 2.8).addScaledVector(HATCH_UP, 2.6);
+const ORBIT_CAMERA_TARGET = HATCH_POSITION.clone().addScaledVector(HATCH_NORMAL, 0.5);
 
 const COL = { armor: 0x34383f, scorch: 0x121315, chip: 0x8c9299, regolith: 0x5c5c61, beacon: 0xff7305, frame: 0xc5c9d0 };
 
@@ -104,11 +108,12 @@ async function preload(container) {
   let stationGltf = null;
   try { stationGltf = await loadGltf(gltfLoader, ASSET_ROOT + '/models/station.glb'); } catch (e) { console.warn(e); }
   const rocketGltf = await loadGltf(gltfLoader, ASSET_ROOT + '/models/rocket.glb');
-  let earthTexture, earthCloudTexture;
+  let earthTexture;
   try { earthTexture = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_atmos_4096-winter.jpg'); }
   catch (_) { earthTexture = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_atmos_2048-summer.jpg'); }
-  try { earthCloudTexture = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_clouds_2048.png'); }
-  catch (_) { earthCloudTexture = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_clouds_1024.png'); }
+  let cloudA = null, cloudB = null;
+  try { cloudA = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_clouds_2048.png'); } catch (_) {}
+  try { cloudB = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_clouds_1024.png'); } catch (_) { cloudB = cloudA; }
   setLoading(container, 'Подготовка лунной шахты…', 96);
-  return { moonTexture, earthTexture, earthCloudTexture, rocketGltf, stationGltf };
+  return { moonTexture, earthTexture, cloudA, cloudB, rocketGltf, stationGltf };
 }
