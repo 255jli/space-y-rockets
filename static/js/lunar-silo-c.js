@@ -2,13 +2,13 @@ function makeSquadron(rocketGltf, quantity) {
   const template = rocketGltf.scene;
   const size = centerModel(template);
   const longLen = Math.max(size.z, size.y, 0.001);
-  const rocketScale = 0.92 / longLen;
+  const rocketScale = 0.88 / longLen;
   const count = quantity || SQUADRON_COUNT;
   rockets = [];
   for (let i = 0; i < count; i++) {
     const root = new THREE.Group();
     root.add(template.clone(true));
-    root.scale.setScalar(rocketScale * (0.9 + (i % 3) * 0.05));
+    root.scale.setScalar(rocketScale * (0.88 + (i % 3) * 0.05));
     root.position.copy(HATCH_POSITION);
     root.visible = false;
     scene.add(root);
@@ -23,14 +23,21 @@ function makeSquadron(rocketGltf, quantity) {
     }));
     trail.visible = false;
     scene.add(trail);
-    rockets.push({ root, trail, trailPos, history: [], delay: 0.14 + i * 0.19, speed: 0.76 + (count - i) * 0.016, col: (i % 3) - 1, row: Math.floor(i / 3) - 1, roll: (Math.random() - 0.5) * 0.28 });
+    const speed = 0.72 + (i * 0.035) + Math.random() * 0.04;
+    rockets.push({
+      root, trail, trailPos, history: [],
+      delay: 0.1 + i * 0.17 + Math.random() * 0.06,
+      speed, col: (i % 3) - 1, row: Math.floor(i / 3) - 1,
+      roll: (Math.random() - 0.5) * 0.3, progress: 0
+    });
   }
 }
 
 function makeHatchDust() {
-  const n = (window.__spaceYPerf?.segments?.dust) || 600, pos = new Float32Array(n * 3);
+  const n = (window.__spaceYPerf?.segments?.dust) || 550;
+  const pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const r = 0.25 + Math.random() * 2.2, th = Math.random() * Math.PI * 2, elev = (Math.random() - 0.25) * 0.8;
+    const r = 0.25 + Math.random() * 2.0, th = Math.random() * Math.PI * 2, elev = (Math.random() - 0.25) * 0.7;
     const rx = Math.cos(th) * r, ry = Math.sin(th) * r * 0.55;
     pos[i * 3] = HATCH_POSITION.x + HATCH_RIGHT.x * rx + HATCH_UP.x * ry + HATCH_NORMAL.x * elev;
     pos[i * 3 + 1] = HATCH_POSITION.y + HATCH_RIGHT.y * rx + HATCH_UP.y * ry + HATCH_NORMAL.y * elev;
@@ -38,23 +45,26 @@ function makeHatchDust() {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  dustParticles = new THREE.Points(geo, new THREE.PointsMaterial({ color: COL.regolith, size: 0.02, transparent: true, opacity: 0.4, depthWrite: false, sizeAttenuation: true }));
+  dustParticles = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: COL.regolith, size: 0.02, transparent: true, opacity: 0.35, depthWrite: false, sizeAttenuation: true
+  }));
   scene.add(dustParticles);
 }
 
 function setupRenderer(container) {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020308);
-  scene.fog = new THREE.FogExp2(0x020308, 0.0006);
-  camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 220);
+  scene.fog = new THREE.FogExp2(0x020308, 0.00055);
+  camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 250);
   camera.position.copy(ORBIT_CAMERA_POSITION);
   camera.lookAt(ORBIT_CAMERA_TARGET);
+  camState.smoothPos = ORBIT_CAMERA_POSITION.clone();
+  camState.smoothLook = ORBIT_CAMERA_TARGET.clone();
   const isMobile = !!(window.__spaceYPerf?.IS_MOBILE);
   renderer = new THREE.WebGLRenderer({
     canvas: container.querySelector('#globeCanvas'),
     antialias: !isMobile && (window.devicePixelRatio || 1) < 1.5,
-    alpha: false,
-    powerPreference: 'high-performance'
+    alpha: false, powerPreference: 'high-performance'
   });
   const dprCap = window.__spaceYPerf?.DPR_CAP || 1.5;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
@@ -62,9 +72,9 @@ function setupRenderer(container) {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
-  scene.add(new THREE.HemisphereLight(0xb8ccff, 0x1a1210, 0.45));
-  const sun = new THREE.DirectionalLight(0xfff0dd, 2.9);
+  renderer.toneMappingExposure = 1.12;
+  scene.add(new THREE.HemisphereLight(0xb8ccff, 0x1a1210, 0.5));
+  const sun = new THREE.DirectionalLight(0xfff0dd, 2.7);
   sun.position.set(-7, 9, 11);
   scene.add(sun);
   makeStars();
@@ -72,16 +82,23 @@ function setupRenderer(container) {
 
 function setupAudio() {
   launchAudio = new Audio(ASSET_ROOT + '/media/launch/crs34_launch_audio.m4a');
-  launchAudio.loop = true; launchAudio.volume = 0.16; launchAudio.preload = 'auto';
+  launchAudio.loop = true; launchAudio.volume = 0.14; launchAudio.preload = 'auto';
   explosionAudio = new Audio(ASSET_ROOT + '/media/launch/DistantExplosion.mp3');
-  explosionAudio.volume = 0.42; explosionAudio.preload = 'auto';
+  explosionAudio.volume = 0.38; explosionAudio.preload = 'auto';
 }
 
 function stopAudio() {
-  [launchAudio, explosionAudio].forEach(a => { if (!a) return; try { a.pause(); a.currentTime = 0; } catch (_) {} });
+  [launchAudio, explosionAudio].forEach(a => {
+    if (!a) return;
+    try { a.pause(); a.currentTime = 0; } catch (_) {}
+  });
 }
 
 function smoothstep01(v) {
   const x = THREE.MathUtils.clamp(v, 0, 1);
   return x * x * (3 - 2 * x);
+}
+
+function dampVec(current, target, lambda, dt) {
+  current.lerp(target, 1 - Math.exp(-lambda * dt));
 }
