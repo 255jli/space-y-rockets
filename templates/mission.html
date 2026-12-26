@@ -44,13 +44,9 @@
             <p class="cinema-loading-error" hidden></p>
         </div>
         <button class="cinema-loading-return" type="button" data-return-home>Return to landing page</button>
-        <div id="cinemaWhiteout" class="cinema-whiteout"></div>
-        <div id="cinemaBlackout" class="cinema-blackout"></div>
-        <section id="cinemaEndCard" class="cinema-end-card" lang="ru">
-            <div class="customer-counter-language" role="group" aria-label="Язык счётчика" data-counter-copy-aria="languageLabel">
-                <button type="button" data-counter-language="ru" aria-pressed="true">RU</button>
-                <button type="button" data-counter-language="en" aria-pressed="false">EN</button>
-            </div>
+        <div id="cinemaWhiteout" class="cinema-whiteout" aria-hidden="true"></div>
+        <div id="cinemaBlackout" class="cinema-blackout" aria-hidden="true"></div>
+        <section class="cinema-end-card" aria-live="polite">
             <p class="customer-counter-prompt" data-counter-copy="prompt">
                 Если вам понравилась доставка и вы довольны, вы можете нажать на счётчик столько раз, за скольких людей вы довольны.
             </p>
@@ -80,7 +76,7 @@
     </footer>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script type="module" src="{{ url_for('static', filename='js/order-flow.js') }}"></script>
     <script type="module" src="{{ url_for('static', filename='js/rocket-animation-backup.js') }}"></script>
