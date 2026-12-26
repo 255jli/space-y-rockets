@@ -2,7 +2,7 @@
  * SpaceY — lunar silo backup scene (heavy armor / hazard style)
  */
 const THREE = window.THREE;
-const ASSET_ROOT = new URL('../', import.meta.url).href.replace(/\/$/, '');
+const ASSET_ROOT = window.__SPACEY_ASSET_ROOT || '/static';
 
 const MOON_RADIUS = 4.6;
 const HATCH_HALF = 0.78;
