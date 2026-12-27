@@ -1,25 +1,8 @@
 function getFlightPosition(progress, lateral) {
-  const approach = THREE.MathUtils.clamp(progress / routeApproachProgress, 0, 1);
-  if (progress <= routeApproachProgress) {
-    const position = HATCH_POSITION.clone()
-      .addScaledVector(HATCH_NORMAL, 0.25)
-      .lerp(EARTH_APPROACH_POINT, smoothstep01(approach));
-    return position.addScaledVector(lateral, (1 - progress) * 0.7);
-  }
-
-  const arcProgress = (progress - routeApproachProgress) /
-    (1 - routeApproachProgress);
-  const arcRotation = new THREE.Quaternion().slerp(
-    routeArcRotation,
-    smoothstep01(arcProgress)
-  );
-  const radial = EARTH_APPROACH_NORMAL.clone()
-    .applyQuaternion(arcRotation)
-    .normalize();
-  const altitude = APPROACH_ALTITUDE * (1 - smoothstep01(arcProgress));
-  return EARTH_POSITION.clone()
-    .addScaledVector(radial, EARTH_RADIUS + altitude)
-    .addScaledVector(lateral, (1 - progress) * 0.7);
+  const travel = smoothstep01(THREE.MathUtils.clamp(progress, 0, 1));
+  const start = HATCH_POSITION.clone().addScaledVector(HATCH_NORMAL, 0.25);
+  const end = EARTH_APPROACH_POINT.clone();
+  return start.lerp(end, travel).addScaledVector(lateral, (1 - progress) * 0.55);
 }
 
 function updateScenePhase(elapsed) {
@@ -98,8 +81,10 @@ function updateSquadron(elapsed) {
     const previousPosition = getFlightPosition(Math.max(0, travel - 0.008), lateral);
     const nextPosition = getFlightPosition(Math.min(1, travel + 0.008), lateral);
     const dir = nextPosition.sub(previousPosition).normalize();
-    rocket.root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-    rocket.root.rotateZ(rocket.roll);
+    if (dir.lengthSq() > 0.0001) {
+      rocket.root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      rocket.root.rotateZ(rocket.roll);
+    }
     rocket.history.unshift(rocket.root.position.clone());
     const n = rocket.trailPos.length / 3;
     if (rocket.history.length > n) rocket.history.pop();
@@ -185,20 +170,85 @@ function playExplosionsSequentially(count) {
   playOne();
 }
 
+function ensureMapsStyle() {
+  if (document.getElementById('cinemaMapsStyle')) return;
+  const style = document.createElement('style');
+  style.id = 'cinemaMapsStyle';
+  style.textContent = [
+    '.cinema-maps{position:absolute;inset:0;z-index:30;background:#fff;display:flex;align-items:center;justify-content:center}',
+    '.cinema-maps-frame{position:relative;width:66.666%;height:66.666%;background:#fff}',
+    '.cinema-maps-frame iframe{width:100%;height:100%;border:0;display:block;background:#fff}',
+    '.cinema-maps-close{position:absolute;top:12px;right:12px;z-index:2;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#000;color:#fff;cursor:pointer;display:grid;place-items:center}',
+    '.cinema-maps-close svg{display:block}',
+    '.cinema-end-card.is-visible{z-index:40}'
+  ].join('');
+  document.head.appendChild(style);
+}
+
+function destroyMapsFrame() {
+  const layer = activeContainer?.querySelector('.cinema-maps');
+  if (!layer) {
+    mapsOpen = false;
+    return;
+  }
+  const frame = layer.querySelector('iframe');
+  if (frame) {
+    frame.src = 'about:blank';
+    frame.remove();
+  }
+  layer.remove();
+  mapsOpen = false;
+}
+
+function closeMapsAndShowCounter() {
+  if (!activeContainer || mapsDismissed) return;
+  mapsDismissed = true;
+  destroyMapsFrame();
+  const endCard = activeContainer.querySelector('.cinema-end-card');
+  endCard?.classList.add('is-visible');
+  activeContainer.querySelector('.cinema-mission-hud')?.classList.remove('is-on');
+}
+
+function openMapsFrame() {
+  if (mapsOpen || mapsDismissed || !activeContainer) return;
+  if (!Number.isFinite(landingLatitude) || !Number.isFinite(landingLongitude)) return;
+  ensureMapsStyle();
+  mapsOpen = true;
+  const query = landingLatitude.toFixed(5) + ',' + landingLongitude.toFixed(5);
+  const src = 'https://maps.google.com/maps?q=' + encodeURIComponent(query) + '&z=14&output=embed';
+  const layer = document.createElement('div');
+  layer.className = 'cinema-maps';
+  layer.innerHTML =
+    '<div class="cinema-maps-frame">' +
+      '<iframe title="Google Maps" referrerpolicy="no-referrer-when-downgrade" allowfullscreen loading="eager"></iframe>' +
+      '<button type="button" class="cinema-maps-close" aria-label="Close">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>' +
+      '</button>' +
+    '</div>';
+  const frame = layer.querySelector('iframe');
+  if (frame) frame.src = src;
+  layer.addEventListener('click', event => {
+    if (event.target === layer) closeMapsAndShowCounter();
+  });
+  layer.querySelector('.cinema-maps-close')?.addEventListener('click', event => {
+    event.stopPropagation();
+    closeMapsAndShowCounter();
+  });
+  activeContainer.appendChild(layer);
+}
+
 function updateOverlays(elapsed) {
   const whiteout = activeContainer.querySelector('.cinema-whiteout') || activeContainer.querySelector('#cinemaWhiteout');
   const blackout = activeContainer.querySelector('.cinema-blackout') || activeContainer.querySelector('#cinemaBlackout');
-  const endCard = activeContainer.querySelector('.cinema-end-card');
-  const white = smoothstep01((elapsed - WHITEOUT_START) / 1.1);
+  const white = smoothstep01((elapsed - WHITEOUT_START) / 0.45);
   if (whiteout) whiteout.style.opacity = String(white);
-  if (white > 0.25 && !explosionTriggered) {
+  if (blackout) blackout.style.opacity = '0';
+  if (white > 0.2 && !explosionTriggered) {
     explosionTriggered = true;
     try { launchAudio?.pause(); } catch (_) {}
     playExplosionsSequentially(rockets.length || SQUADRON_COUNT);
   }
-  const black = smoothstep01((elapsed - BLACKOUT_START) / 0.9);
-  if (blackout) blackout.style.opacity = String(black);
-  if (elapsed >= END_CARD_START) endCard?.classList.add('is-visible');
+  if (white > 0.92) openMapsFrame();
 }
 
 function loadDeferredSceneAssets(thisRunId) {
@@ -236,10 +286,10 @@ function renderFrame() {
   updateSquadron(elapsed);
   updateCamera(elapsed, delta);
   updateOverlays(elapsed);
-  earthClouds.forEach(c => { c.rotation.y += delta * (c.userData.cloudSpeed || 0.012); });
+  earthClouds.forEach(c => { c.rotation.y += delta * (c.userData.cloudSpeed || 0); });
   if (dustParticles) dustParticles.material.opacity = 0.28 + 0.12 * Math.sin(elapsed * 0.7);
   renderer.render(scene, camera);
-  if (elapsed < REPLAY_READY + 4) animationFrame = requestAnimationFrame(renderFrame);
+  if (elapsed < REPLAY_READY + 4 || mapsOpen) animationFrame = requestAnimationFrame(renderFrame);
 }
 
 function resize() {
@@ -257,10 +307,13 @@ async function initBackupAnimation(containerId) {
   disposed = false;
   explosionTriggered = false;
   explosionsPlayed = 0;
+  mapsOpen = false;
+  mapsDismissed = false;
   activeContainer = document.getElementById(containerId);
   if (!activeContainer) throw new Error('Container not found');
   activeContainer.style.display = 'block';
   document.body.style.overflow = 'hidden';
+  activeContainer.querySelector('.cinema-maps')?.remove();
   activeContainer.querySelector('.cinema-end-card')?.classList.remove('is-visible');
   const wo = activeContainer.querySelector('.cinema-whiteout') || activeContainer.querySelector('#cinemaWhiteout');
   const bo = activeContainer.querySelector('.cinema-blackout') || activeContainer.querySelector('#cinemaBlackout');
@@ -304,6 +357,8 @@ function stopBackupAnimation() {
   if (resizeHandler) { window.removeEventListener('resize', resizeHandler); resizeHandler = null; }
   stopAudio();
   launchAudio = explosionAudio = null;
+  destroyMapsFrame();
+  mapsDismissed = false;
   if (renderer) { renderer.dispose(); renderer = null; }
   scene = camera = moon = stationRoot = earth = earthAtmosphere = landingMarker = dustParticles = null;
   earthClouds = []; moonDetailLayers = []; hatchLights = []; rockets = [];
