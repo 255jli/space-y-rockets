@@ -22,3 +22,6 @@ public/
 
 # Build artifacts
 dist/
+
+# Audio assets
+*.m4a
