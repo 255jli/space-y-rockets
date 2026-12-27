@@ -19,12 +19,12 @@ const CHASE_START = HATCH_OPEN_SECONDS + LAUNCH_CAMERA_HOLD;
 const APPROACH_START = HATCH_OPEN_SECONDS + FIRST_ROCKET_DELAY +
   FLIGHT_SECONDS * LANDING_APPROACH_PROGRESS / MIN_ROCKET_SPEED;
 const WHITEOUT_START = HATCH_OPEN_SECONDS + FIRST_ROCKET_DELAY +
-  FLIGHT_SECONDS / MIN_ROCKET_SPEED;
+  FLIGHT_SECONDS * 0.78 / MIN_ROCKET_SPEED;
 const BLACKOUT_START = WHITEOUT_START + 2.4;
 const END_CARD_START = BLACKOUT_START + 1.0;
 const REPLAY_READY = END_CARD_START + 2.0;
 const APPROACH_ALTITUDE = 1.35;
-let routeApproachProgress = 0.9;
+let routeApproachProgress = 1;
 
 let renderer, scene, camera, clock, activeContainer, resizeHandler;
 let animationFrame = 0, disposed = false, runId = 0, currentRunId = 0;
@@ -36,6 +36,7 @@ let hatchQuat = null, scenePhase = -1;
 let landingLatitude = 0, landingLongitude = 0;
 let landingNormal = new THREE.Vector3(1, 0, 0), landingPoint = new THREE.Vector3();
 let routeArcRotation = new THREE.Quaternion();
+let mapsOpen = false, mapsDismissed = false;
 
 const MOON_POSITION = new THREE.Vector3(0, 0, 0);
 const EARTH_DIRECTION = new THREE.Vector3(-9.5, -1.8, -16.5).normalize();
