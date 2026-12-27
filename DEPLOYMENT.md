@@ -12,10 +12,11 @@ The static export includes the frontend and local media. Three.js and fonts are 
 
 ### GitHub Pages
 
-The `Publish to GitHub Pages` workflow builds the static export and deploys it
-when changes are pushed to `main`. In the repository settings, set **Pages →
-Build and deployment → Source** to **GitHub Actions**. The build uses relative
-URLs so the site also works under the repository subpath used by project Pages.
+Run the `Publish to GitHub Pages` workflow manually from the Actions tab to
+build and deploy the latest `main` branch. In the repository settings, set
+**Pages → Build and deployment → Source** to **GitHub Actions**. The build uses
+relative URLs so the site also works under the repository subpath used by
+project Pages.
 
 To publish manually, run `python freeze.py` and publish `dist/`.
 

@@ -68,7 +68,7 @@ def index():
     return render_template('index.html')
 
 
-@app.route('/mission')
+@app.route('/mission.html')
 def mission():
     """
     Страница выбора ракеты и запуска симуляции.

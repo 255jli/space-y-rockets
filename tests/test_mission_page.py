@@ -6,11 +6,12 @@ from app import app, load_rockets
 class MissionPageTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
-        self.response = self.client.get('/mission')
+        self.response = self.client.get('/mission.html')
         self.html = self.response.get_data(as_text=True)
 
     def test_mission_page_discloses_parody_and_simulated_payments(self):
         self.assertEqual(self.response.status_code, 200)
+        self.assertEqual(self.response.mimetype, 'text/html')
         self.assertIn('fictional parody mission simulator', self.html)
         self.assertIn('Fictional parody; not affiliated with real aerospace companies.', self.html)
         self.assertIn('No real vehicles are sold, launched, or delivered', self.html)
@@ -36,6 +37,11 @@ class MissionPageTests(unittest.TestCase):
             'aria-live="polite" aria-atomic="true"',
             self.html,
         )
+
+    def test_landing_ctas_link_to_the_html_mission_route(self):
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('href="/mission.html"', response.get_data(as_text=True))
 
 
 if __name__ == '__main__':

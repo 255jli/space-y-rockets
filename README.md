@@ -14,10 +14,10 @@ SpaceY is a satirical SpaceX-style site. The landing page mimics the spacex.com 
 | Route | Purpose |
 |-------|---------|
 | `/` | SpaceX-inspired landing (full-viewport panels, most nav links are non-functional) |
-| `/mission` | Vehicle catalog, map, launch simulation |
+| `/mission.html` | Vehicle catalog, map, launch simulation |
 | `/api/rockets` | JSON list of vehicles |
 
-The landing **WATCH** / **RESERVE YOUR RIDE** / **OPEN SIMULATOR** CTAs go to `/mission`.
+The landing **WATCH** / **RESERVE YOUR RIDE** / **OPEN SIMULATOR** CTAs go to `/mission.html`.
 
 ## Run locally
 
