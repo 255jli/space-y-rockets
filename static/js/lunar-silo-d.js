@@ -1,3 +1,48 @@
+function getFlightPosition(progress, lateral) {
+  const approach = THREE.MathUtils.clamp(progress / routeApproachProgress, 0, 1);
+  if (progress <= routeApproachProgress) {
+    const position = HATCH_POSITION.clone()
+      .addScaledVector(HATCH_NORMAL, 0.25)
+      .lerp(EARTH_APPROACH_POINT, smoothstep01(approach));
+    return position.addScaledVector(lateral, (1 - progress) * 0.7);
+  }
+
+  const arcProgress = (progress - routeApproachProgress) /
+    (1 - routeApproachProgress);
+  const arcRotation = new THREE.Quaternion().slerp(
+    routeArcRotation,
+    smoothstep01(arcProgress)
+  );
+  const radial = EARTH_APPROACH_NORMAL.clone()
+    .applyQuaternion(arcRotation)
+    .normalize();
+  const altitude = APPROACH_ALTITUDE * (1 - smoothstep01(arcProgress));
+  return EARTH_POSITION.clone()
+    .addScaledVector(radial, EARTH_RADIUS + altitude)
+    .addScaledVector(lateral, (1 - progress) * 0.7);
+}
+
+function updateScenePhase(elapsed) {
+  const phase = elapsed < CHASE_START ? 0 : elapsed < APPROACH_START ? 1 : 2;
+  if (phase === scenePhase) return;
+  scenePhase = phase;
+
+  const showLunarSurface = phase === 0;
+  const showEarthApproach = phase === 2;
+  if (moon) moon.visible = showLunarSurface;
+  moonDetailLayers.forEach(layer => { layer.visible = showLunarSurface; });
+  [hatchPad, hatchFrame, hatchDoorLeft, hatchDoorRight, hatchRing,
+    hatchGlow, dustParticles].forEach(object => {
+    if (object) object.visible = showLunarSurface;
+  });
+  hatchLights.forEach(object => { object.visible = showLunarSurface; });
+  if (earth) earth.visible = showEarthApproach;
+  earthClouds.forEach(layer => { layer.visible = showEarthApproach; });
+  if (earthAtmosphere) earthAtmosphere.visible = showEarthApproach;
+  if (landingMarker) landingMarker.visible = showEarthApproach;
+  if (stationRoot) stationRoot.visible = showEarthApproach;
+}
+
 function updateHatch(elapsed) {
   if (!hatchDoorLeft || !hatchDoorRight) return;
   const open = smoothstep01(elapsed / HATCH_OPEN_SECONDS);
@@ -49,11 +94,10 @@ function updateSquadron(elapsed) {
     const travel = smoothstep01(progress);
     const lateral = HATCH_RIGHT.clone().multiplyScalar(rocket.col * 0.42)
       .add(HATCH_UP.clone().multiplyScalar(rocket.row * 0.36));
-    const start = HATCH_POSITION.clone().add(lateral).addScaledVector(HATCH_NORMAL, 0.25);
-    rocket.root.position.copy(start)
-      .addScaledVector(EARTH_DIRECTION, travel * 28)
-      .addScaledVector(HATCH_UP, Math.sin(travel * Math.PI) * 0.55);
-    const dir = EARTH_DIRECTION.clone().normalize();
+    rocket.root.position.copy(getFlightPosition(travel, lateral));
+    const previousPosition = getFlightPosition(Math.max(0, travel - 0.008), lateral);
+    const nextPosition = getFlightPosition(Math.min(1, travel + 0.008), lateral);
+    const dir = nextPosition.sub(previousPosition).normalize();
     rocket.root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     rocket.root.rotateZ(rocket.roll);
     rocket.history.unshift(rocket.root.position.clone());
@@ -72,15 +116,14 @@ function updateSquadron(elapsed) {
 }
 
 function updateCamera(elapsed, delta) {
-  const lockTime = WHITEOUT_START - CAM_LOCK_BEFORE_END;
   const targetPos = new THREE.Vector3();
   const targetLook = new THREE.Vector3();
 
-  if (elapsed < HATCH_OPEN_SECONDS * 0.85) {
+  if (elapsed < CHASE_START) {
     targetPos.copy(ORBIT_CAMERA_POSITION);
     targetLook.copy(ORBIT_CAMERA_TARGET);
     camState.mode = 'orbit';
-  } else if (elapsed < lockTime) {
+  } else if (elapsed < APPROACH_START) {
     camState.mode = 'chase';
     const active = rockets.filter(r => r.root.visible);
     const center = new THREE.Vector3();
@@ -91,27 +134,31 @@ function updateCamera(elapsed, delta) {
       center.copy(HATCH_POSITION).addScaledVector(EARTH_DIRECTION, 2);
     }
     targetPos.copy(center)
-      .addScaledVector(EARTH_DIRECTION, -3.2)
-      .addScaledVector(HATCH_UP, 1.4)
-      .addScaledVector(HATCH_RIGHT, 0.8);
+      .addScaledVector(EARTH_DIRECTION, -3.8)
+      .addScaledVector(HATCH_UP, 1.2)
+      .addScaledVector(HATCH_RIGHT, 0.65);
     targetLook.copy(center).addScaledVector(EARTH_DIRECTION, 4);
   } else {
     camState.mode = 'lock';
     const slow = getSlowestRocket();
     if (slow) {
       const p = slow.root.position;
+      const forward = new THREE.Vector3(0, 0, 1)
+        .applyQuaternion(slow.root.quaternion)
+        .normalize();
       targetPos.copy(p)
-        .addScaledVector(EARTH_DIRECTION, -1.8)
-        .addScaledVector(HATCH_UP, 0.55)
-        .addScaledVector(HATCH_RIGHT, 0.35);
-      targetLook.copy(p).addScaledVector(EARTH_DIRECTION, 2.5);
+        .addScaledVector(forward, -2.4)
+        .addScaledVector(HATCH_UP, 0.62)
+        .addScaledVector(HATCH_RIGHT, 0.3);
+      const lookProgress = smoothstep01(Math.min(1, slow.progress + 0.035));
+      targetLook.copy(getFlightPosition(lookProgress, new THREE.Vector3()));
     } else {
-      targetPos.copy(EARTH_POSITION).addScaledVector(EARTH_DIRECTION, -4);
-      targetLook.copy(EARTH_POSITION);
+      targetPos.copy(landingPoint).addScaledVector(landingNormal, 2.4);
+      targetLook.copy(landingPoint);
     }
   }
 
-  const lambda = camState.mode === 'lock' ? 4.5 : camState.mode === 'chase' ? 2.2 : 3.0;
+  const lambda = camState.mode === 'lock' ? 5.2 : camState.mode === 'chase' ? 2.2 : 3.0;
   dampVec(camState.smoothPos, targetPos, lambda, delta);
   dampVec(camState.smoothLook, targetLook, lambda * 1.1, delta);
   camera.position.copy(camState.smoothPos);
@@ -154,18 +201,42 @@ function updateOverlays(elapsed) {
   if (elapsed >= END_CARD_START) endCard?.classList.add('is-visible');
 }
 
+function loadDeferredSceneAssets(thisRunId) {
+  const textureLoader = new THREE.TextureLoader();
+  loadTexture(
+    textureLoader,
+    ASSET_ROOT + '/images/earth/earth_clouds_1024.png'
+  ).then(texture => {
+    if (thisRunId !== runId || disposed || !scene) {
+      texture.dispose();
+      return;
+    }
+    addEarthClouds(texture);
+  }).catch(error => {
+    console.warn('[SpaceY Silo] Cloud texture unavailable', error);
+  });
+
+  loadGltf(
+    new THREE.GLTFLoader(),
+    ASSET_ROOT + '/models/station.glb'
+  ).then(stationGltf => {
+    if (thisRunId !== runId || disposed || !scene) return;
+    placeOrbitalStation(stationGltf);
+  }).catch(error => {
+    console.warn('[SpaceY Silo] Station model unavailable', error);
+  });
+}
+
 function renderFrame() {
   if (disposed || !renderer) return;
   const delta = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
+  updateScenePhase(elapsed);
   updateHatch(elapsed);
   updateSquadron(elapsed);
   updateCamera(elapsed, delta);
   updateOverlays(elapsed);
-  if (earth) earth.rotation.y += delta * 0.01;
   earthClouds.forEach(c => { c.rotation.y += delta * (c.userData.cloudSpeed || 0.012); });
-  moonDetailLayers.forEach((l, i) => { l.rotation.y += delta * (0.002 + i * 0.001); });
-  if (stationRoot) stationRoot.rotation.y += delta * 0.15;
   if (dustParticles) dustParticles.material.opacity = 0.28 + 0.12 * Math.sin(elapsed * 0.7);
   renderer.render(scene, camera);
   if (elapsed < REPLAY_READY + 4) animationFrame = requestAnimationFrame(renderFrame);
@@ -197,22 +268,32 @@ async function initBackupAnimation(containerId) {
   if (bo) bo.style.opacity = '0';
   const quantity = Number(activeContainer.dataset.quantity);
   const safeQuantity = Number.isInteger(quantity) ? THREE.MathUtils.clamp(quantity, 1, 10) : SQUADRON_COUNT;
+  landingLatitude = Number(activeContainer.dataset.latitude);
+  landingLongitude = Number(activeContainer.dataset.longitude);
+  if (!Number.isFinite(landingLatitude) || landingLatitude < -90 || landingLatitude > 90 ||
+      !Number.isFinite(landingLongitude) || landingLongitude < -180 || landingLongitude > 180) {
+    throw new Error('Valid landing coordinates are required for the mission');
+  }
+  scenePhase = -1;
   setupRenderer(activeContainer);
   const assets = await preload(activeContainer);
   if (thisRunId !== runId) return;
   makeEnhancedMoon(assets.moonTexture);
   makeSiloHatch();
-  makeEarth(assets.earthTexture, assets.cloudA, assets.cloudB);
-  placeOrbitalStation(assets.stationGltf);
-  makeSquadron(assets.rocketGltf, safeQuantity);
+  makeEarth(assets.earthTexture);
+  placeOrbitalStation(null);
+  await makeSquadron(assets.rocketGltf, safeQuantity, thisRunId);
+  if (thisRunId !== runId) return;
   makeHatchDust();
   setupAudio();
+  setLoading(activeContainer, 100);
   activeContainer.querySelector('.cinema-loading')?.classList.remove('is-visible');
   launchAudio?.play().catch(() => {});
   clock = new THREE.Clock();
   resizeHandler = () => resize();
   window.addEventListener('resize', resizeHandler);
   animationFrame = requestAnimationFrame(renderFrame);
+  loadDeferredSceneAssets(thisRunId);
 }
 
 function stopBackupAnimation() {
@@ -224,10 +305,11 @@ function stopBackupAnimation() {
   stopAudio();
   launchAudio = explosionAudio = null;
   if (renderer) { renderer.dispose(); renderer = null; }
-  scene = camera = moon = stationRoot = earth = dustParticles = null;
+  scene = camera = moon = stationRoot = earth = earthAtmosphere = landingMarker = dustParticles = null;
   earthClouds = []; moonDetailLayers = []; hatchLights = []; rockets = [];
-  hatchDoorLeft = hatchDoorRight = hatchFrame = hatchPad = hatchRing = null;
+  hatchDoorLeft = hatchDoorRight = hatchFrame = hatchPad = hatchRing = hatchGlow = null;
   hatchQuat = null;
+  scenePhase = -1;
   if (activeContainer) { activeContainer.style.display = 'none'; activeContainer = null; }
   document.body.style.overflow = '';
 }
@@ -239,8 +321,6 @@ window.startRocketAnimation = () => {
     const c = document.getElementById('animationContainer');
     if (!c) return;
     c.querySelector('.cinema-loading')?.classList.add('is-visible');
-    const err = c.querySelector('.cinema-loading-error');
-    if (err) { err.hidden = false; err.textContent = 'Лунная шахта не загрузилась.'; }
   });
 };
 window.stopRocketAnimation = stopBackupAnimation;

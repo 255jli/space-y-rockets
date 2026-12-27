@@ -17,13 +17,16 @@ class MissionPageTests(unittest.TestCase):
         self.assertIn('demo payments are not processed', self.html)
 
     def test_vehicle_indexes_use_the_current_catalog_size(self):
-        rockets = load_rockets()
+        all_rockets = load_rockets()
+        rockets = all_rockets[:len(all_rockets) // 2]
         total = len(rockets)
 
         for rocket in rockets:
             index = f'<span class="rocket-index">{rocket["id"]:02d} / {total:02d}</span>'
             with self.subTest(rocket_id=rocket['id']):
                 self.assertIn(index, self.html)
+
+        self.assertEqual(self.html.count('class="rocket-card"'), total)
 
     def test_map_and_selection_announce_updates_accessibly(self):
         self.assertIn('aria-describedby="mapHint selectedCoords"', self.html)

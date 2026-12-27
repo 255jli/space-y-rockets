@@ -1368,6 +1368,7 @@ button {
 
 .cinema-loading .cinema-loading-text,
 .cinema-loading .cinema-loading-error,
+.cinema-loading .cinema-loading-message,
 .cinema-end-card > p {
     color: #fff;
     font-size: 10px;
@@ -1376,7 +1377,8 @@ button {
 }
 
 .cinema-loading .cinema-loading-text,
-.cinema-loading .cinema-loading-error {
+.cinema-loading .cinema-loading-error,
+.cinema-loading .cinema-loading-message {
     color: #fff;
 }
 
@@ -1385,14 +1387,14 @@ button {
     height: 4px;
     margin-top: 18px;
     overflow: hidden;
-    background: #fff;
+    background: rgba(255, 255, 255, 0.2);
 }
 
 .cinema-loading-bar {
     display: block;
-    width: 0;
+    width: 100%;
     height: 100%;
-    background: #000;
+    background: #fff;
     transition: width 0.2s ease;
 }
 

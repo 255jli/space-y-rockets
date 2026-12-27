@@ -2,7 +2,7 @@ function makeStars() {
   const n = (window.__spaceYPerf?.segments?.stars) || 2800;
   const pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const r = 40 + Math.random() * 120;
+    const r = EARTH_MOON_DISTANCE * (1.45 + Math.random() * 1.8);
     const th = Math.random() * Math.PI * 2;
     const z = Math.random() * 2 - 1;
     const ring = Math.sqrt(1 - z * z);
@@ -132,15 +132,24 @@ function makeSiloHatch() {
     scene.add(pl);
     hatchLights.push(pl);
   }
-  const siloGlow = new THREE.PointLight(0xff7305, 6, 5, 1.5);
-  siloGlow.position.copy(HATCH_POSITION).addScaledVector(HATCH_NORMAL, -0.6);
-  scene.add(siloGlow);
+  hatchGlow = new THREE.PointLight(0xff7305, 6, 5, 1.5);
+  hatchGlow.position.copy(HATCH_POSITION).addScaledVector(HATCH_NORMAL, -0.6);
+  scene.add(hatchGlow);
 }
 
 function placeOrbitalStation(stationGltf) {
+  if (stationRoot) {
+    scene.remove(stationRoot);
+    stationRoot.traverse(child => {
+      child.geometry?.dispose();
+      if (Array.isArray(child.material)) child.material.forEach(material => material.dispose());
+      else child.material?.dispose();
+    });
+  }
+
   if (stationGltf) {
     stationRoot = stationGltf.scene.clone(true);
-    stationRoot.scale.setScalar(0.007);
+    stationRoot.scale.setScalar(0.006);
     stationRoot.traverse(child => {
       if (!child.isMesh || !child.material) return;
       const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -158,51 +167,77 @@ function placeOrbitalStation(stationGltf) {
     body.rotation.z = Math.PI / 2;
     stationRoot.add(body);
   }
-  stationRoot.position.copy(EARTH_POSITION).add(new THREE.Vector3(2.8, 1.2, 0.6));
+  const orbitNormal = EARTH_APPROACH_NORMAL.clone()
+    .addScaledVector(HATCH_RIGHT, 0.7)
+    .normalize();
+  stationRoot.position.copy(EARTH_POSITION)
+    .addScaledVector(orbitNormal, EARTH_RADIUS * 1.12);
   scene.add(stationRoot);
 }
 
-function makeEarth(earthTexture, cloudA, cloudB) {
+function addEarthClouds(cloudTexture) {
+  if (!earth || !cloudTexture || earthClouds.length) return;
+  const eSeg = (window.__spaceYPerf?.segments?.earth) || 64;
+  cloudTexture.wrapS = cloudTexture.wrapT = THREE.RepeatWrapping;
+  const clouds = new THREE.Mesh(
+    new THREE.SphereGeometry(EARTH_RADIUS * 1.015, Math.max(32, eSeg - 16), 40),
+    new THREE.MeshLambertMaterial({
+      map: cloudTexture, transparent: true, opacity: 0.48, depthWrite: false
+    })
+  );
+  clouds.position.copy(EARTH_POSITION);
+  clouds.userData.cloudSpeed = 0.012;
+  scene.add(clouds);
+  earthClouds.push(clouds);
+}
+
+function makeEarth(earthTexture) {
   const eSeg = (window.__spaceYPerf?.segments?.earth) || 64;
   earth = new THREE.Mesh(
-    new THREE.SphereGeometry(2.35, eSeg, 48),
+    new THREE.SphereGeometry(EARTH_RADIUS, eSeg, 48),
     new THREE.MeshStandardMaterial({ map: earthTexture, roughness: 1 })
   );
   earth.position.copy(EARTH_POSITION);
   scene.add(earth);
 
-  earthClouds = [];
-  const layers = [
-    { tex: cloudA, scale: 1.012, opacity: 0.55, speed: 0.012 },
-    { tex: cloudB || cloudA, scale: 1.022, opacity: 0.35, speed: 0.018 },
-    { tex: cloudA, scale: 1.032, opacity: 0.22, speed: 0.008 }
-  ];
-  layers.forEach((L, i) => {
-    if (!L.tex) return;
-    const tex = L.tex.clone();
-    tex.needsUpdate = true;
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    if (i === 1) { tex.offset.set(0.15, 0.2); tex.repeat.set(1.05, 1.05); }
-    if (i === 2) { tex.offset.set(0.4, 0.1); tex.rotation = 0.3; tex.center.set(0.5, 0.5); }
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(2.35 * L.scale, Math.max(32, eSeg - 16), 40),
-      new THREE.MeshLambertMaterial({ map: tex, transparent: true, opacity: L.opacity, depthWrite: false })
-    );
-    mesh.position.copy(EARTH_POSITION);
-    mesh.userData.cloudSpeed = L.speed;
-    scene.add(mesh);
-    earthClouds.push(mesh);
-  });
+  const lat = THREE.MathUtils.degToRad(landingLatitude);
+  const lon = THREE.MathUtils.degToRad(landingLongitude);
+  landingNormal.set(
+    Math.cos(lat) * Math.sin(lon),
+    Math.sin(lat),
+    -Math.cos(lat) * Math.cos(lon)
+  ).normalize();
+  landingPoint.copy(EARTH_POSITION).addScaledVector(landingNormal, EARTH_RADIUS);
+  routeArcRotation.setFromUnitVectors(EARTH_APPROACH_NORMAL, landingNormal);
+  const approachDistance = HATCH_POSITION.distanceTo(EARTH_APPROACH_POINT);
+  const arcDistance = Math.acos(THREE.MathUtils.clamp(
+    EARTH_APPROACH_NORMAL.dot(landingNormal),
+    -1,
+    1
+  )) * EARTH_RADIUS;
+  routeApproachProgress = THREE.MathUtils.clamp(
+    approachDistance / (approachDistance + arcDistance),
+    0.8,
+    0.98
+  );
 
-  const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(2.48, 48, 32),
+  earthAtmosphere = new THREE.Mesh(
+    new THREE.SphereGeometry(EARTH_RADIUS * 1.055, 48, 32),
     new THREE.MeshBasicMaterial({
       color: 0x6ea8ff, transparent: true, opacity: 0.14,
       side: THREE.BackSide, depthWrite: false
     })
   );
-  atmosphere.position.copy(EARTH_POSITION);
-  scene.add(atmosphere);
+  earthAtmosphere.position.copy(EARTH_POSITION);
+  scene.add(earthAtmosphere);
+
+  landingMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.065, 12, 8),
+    new THREE.MeshBasicMaterial({ color: COL.beacon, toneMapped: false })
+  );
+  landingMarker.position.copy(landingPoint)
+    .addScaledVector(landingNormal, 0.055);
+  scene.add(landingMarker);
 }
 
 function centerModel(source) {

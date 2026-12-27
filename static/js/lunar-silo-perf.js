@@ -4,7 +4,7 @@
  */
 (function () {
   const IS_MOBILE = /Mobi|Android/i.test(navigator.userAgent);
-  const DPR_CAP = IS_MOBILE ? 1.25 : 1.5;
+  const DPR_CAP = IS_MOBILE ? 1 : 1.25;
 
   window.__spaceYPerf = {
     IS_MOBILE,

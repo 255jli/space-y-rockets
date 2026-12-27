@@ -74,6 +74,7 @@ def mission():
     Страница выбора ракеты и запуска симуляции.
     """
     rockets = load_rockets()
+    rockets = rockets[:len(rockets) // 2]
     return render_template(
         'mission.html',
         rockets=rockets,

@@ -10,9 +10,16 @@ the current accepted landing-page baseline; they are not an invitation to
 - SpaceY is a fictional, satirical rocket-ordering site. It does not sell,
   launch, or deliver real vehicles.
 - The lunar-surface hatch module is currently the **ЗАПАСНАЯ** animation and
-  the active mission route. Rockets launch through its hatch toward Earth;
-  there is no station model in this scene. The station flight remains preserved
-  in `static/js/rocket-animation.js` with scale effects in
+  the active mission route. Its assembled Three.js scene is split across
+  `static/js/lunar-silo-a.js` through `lunar-silo-d.js`. Preserve its three
+  visual phases: fixed launch view at the lunar hatch, a space-only squadron
+  chase, then an Earth approach to the selected latitude/longitude with the
+  camera locked to the slowest rocket before whiteout and the end card.
+- The Earth landing point must be derived from `animationContainer.dataset`
+  coordinates. Keep the rocket route, Earth marker, and camera approach tied to
+  that same surface point. The station model is orbital scenery for the final
+  approach, not the lunar launch platform. The older station flight remains
+  preserved in `static/js/rocket-animation.js` with scale effects in
   `static/js/station-scale-fx.js`, but is not the active route.
 - `scripts/station/station_build.py` is restored from commit
   `b35a8b6d4cba030f17c7e6dd35b2025540c1ed10`. Do not replace it with the

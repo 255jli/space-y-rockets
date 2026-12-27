@@ -5,27 +5,45 @@ const THREE = window.THREE;
 const ASSET_ROOT = window.__SPACEY_ASSET_ROOT || '/static';
 
 const MOON_RADIUS = 4.6;
+const EARTH_RADIUS = MOON_RADIUS * 3.67;
+const EARTH_MOON_DISTANCE = MOON_RADIUS * 60;
 const HATCH_HALF = 0.78;
 const HATCH_OPEN_SECONDS = 2.8;
 const SQUADRON_COUNT = 9;
-const FLIGHT_SECONDS = 14;
-const CAM_LOCK_BEFORE_END = 2.2;
-const WHITEOUT_START = HATCH_OPEN_SECONDS + FLIGHT_SECONDS - 0.4;
+const FLIGHT_SECONDS = 16;
+const MIN_ROCKET_SPEED = 0.86;
+const FIRST_ROCKET_DELAY = 0.12;
+const LAUNCH_CAMERA_HOLD = 1.1;
+const LANDING_APPROACH_PROGRESS = 0.55;
+const CHASE_START = HATCH_OPEN_SECONDS + LAUNCH_CAMERA_HOLD;
+const APPROACH_START = HATCH_OPEN_SECONDS + FIRST_ROCKET_DELAY +
+  FLIGHT_SECONDS * LANDING_APPROACH_PROGRESS / MIN_ROCKET_SPEED;
+const WHITEOUT_START = HATCH_OPEN_SECONDS + FIRST_ROCKET_DELAY +
+  FLIGHT_SECONDS / MIN_ROCKET_SPEED;
 const BLACKOUT_START = WHITEOUT_START + 2.4;
 const END_CARD_START = BLACKOUT_START + 1.0;
 const REPLAY_READY = END_CARD_START + 2.0;
+const APPROACH_ALTITUDE = 1.35;
+let routeApproachProgress = 0.9;
 
 let renderer, scene, camera, clock, activeContainer, resizeHandler;
 let animationFrame = 0, disposed = false, runId = 0, currentRunId = 0;
-let moon, moonDetailLayers = [], hatchPad, hatchFrame, hatchDoorLeft, hatchDoorRight, hatchRing;
-let hatchLights = [], stationRoot, earth, earthClouds = [], rockets = [], dustParticles;
+let moon, moonDetailLayers = [], hatchPad, hatchFrame, hatchDoorLeft, hatchDoorRight, hatchRing, hatchGlow;
+let hatchLights = [], stationRoot, earth, earthAtmosphere, earthClouds = [], landingMarker, rockets = [], dustParticles;
 let launchAudio, explosionAudio, explosionTriggered = false, explosionsPlayed = 0;
 let camState = { mode: 'orbit', smoothPos: null, smoothLook: null };
-let hatchQuat = null;
+let hatchQuat = null, scenePhase = -1;
+let landingLatitude = 0, landingLongitude = 0;
+let landingNormal = new THREE.Vector3(1, 0, 0), landingPoint = new THREE.Vector3();
+let routeArcRotation = new THREE.Quaternion();
 
 const MOON_POSITION = new THREE.Vector3(0, 0, 0);
-const EARTH_POSITION = new THREE.Vector3(-9.5, -1.8, -16.5);
-const EARTH_DIRECTION = EARTH_POSITION.clone().sub(MOON_POSITION).normalize();
+const EARTH_DIRECTION = new THREE.Vector3(-9.5, -1.8, -16.5).normalize();
+const EARTH_POSITION = MOON_POSITION.clone()
+  .addScaledVector(EARTH_DIRECTION, EARTH_MOON_DISTANCE);
+const EARTH_APPROACH_NORMAL = MOON_POSITION.clone().sub(EARTH_POSITION).normalize();
+const EARTH_APPROACH_POINT = EARTH_POSITION.clone()
+  .addScaledVector(EARTH_APPROACH_NORMAL, EARTH_RADIUS + APPROACH_ALTITUDE);
 const HATCH_NORMAL = EARTH_DIRECTION.clone();
 const HATCH_POSITION = MOON_POSITION.clone().addScaledVector(HATCH_NORMAL, MOON_RADIUS + 0.045);
 const HATCH_RIGHT = new THREE.Vector3(1, 0, 0).cross(HATCH_NORMAL).normalize();
@@ -33,20 +51,23 @@ if (HATCH_RIGHT.lengthSq() < 0.01) HATCH_RIGHT.set(1, 0, 0);
 const HATCH_UP = new THREE.Vector3().crossVectors(HATCH_NORMAL, HATCH_RIGHT).normalize();
 
 const ORBIT_CAMERA_POSITION = HATCH_POSITION.clone()
-  .addScaledVector(HATCH_NORMAL, 5.5).addScaledVector(HATCH_RIGHT, 2.8).addScaledVector(HATCH_UP, 2.6);
-const ORBIT_CAMERA_TARGET = HATCH_POSITION.clone().addScaledVector(HATCH_NORMAL, 0.5);
+  .addScaledVector(HATCH_NORMAL, -1.6)
+  .addScaledVector(HATCH_RIGHT, 5.8)
+  .addScaledVector(HATCH_UP, 2.6);
+const ORBIT_CAMERA_TARGET = HATCH_POSITION.clone().addScaledVector(HATCH_NORMAL, 3.2);
 
 const COL = { armor: 0x34383f, scorch: 0x121315, chip: 0x8c9299, regolith: 0x5c5c61, beacon: 0xff7305, frame: 0xc5c9d0 };
 
-function setLoading(container, text, progress) {
+function setLoading(container, progress) {
   const loading = container.querySelector('.cinema-loading');
   const loadingText = container.querySelector('.cinema-loading-text');
   const progressBar = container.querySelector('.cinema-loading-bar');
   const progressTrack = container.querySelector('.cinema-loading-track');
+  const remaining = Math.max(0, Math.min(100, 100 - Math.round(progress)));
   loading?.classList.add('is-visible');
-  if (loadingText) loadingText.textContent = text;
-  if (progressBar) progressBar.style.width = progress + '%';
-  progressTrack?.setAttribute('aria-valuenow', String(progress));
+  if (loadingText) loadingText.textContent = remaining + '%';
+  if (progressBar) progressBar.style.width = remaining + '%';
+  progressTrack?.setAttribute('aria-valuenow', String(remaining));
 }
 
 function loadGltf(loader, path) {
@@ -96,24 +117,33 @@ function hazardMat() {
 }
 
 async function preload(container) {
-  setLoading(container, 'Подготовка лунной шахты…', 5);
+  setLoading(container, 0);
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_u, loaded, total) => {
-    if (runId === currentRunId) setLoading(container, 'Подготовка лунной шахты…', 8 + Math.round((loaded / total) * 75));
+    if (runId === currentRunId) setLoading(container, 8 + Math.round((loaded / total) * 75));
   };
   const gltfLoader = new THREE.GLTFLoader(manager);
   const textureLoader = new THREE.TextureLoader(manager);
-  let moonTexture = null;
-  try { moonTexture = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/moon_1024.jpg'); } catch (_) {}
-  let stationGltf = null;
-  try { stationGltf = await loadGltf(gltfLoader, ASSET_ROOT + '/models/station.glb'); } catch (e) { console.warn(e); }
-  const rocketGltf = await loadGltf(gltfLoader, ASSET_ROOT + '/models/rocket.glb');
-  let earthTexture;
-  try { earthTexture = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_atmos_4096-winter.jpg'); }
-  catch (_) { earthTexture = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_atmos_2048-summer.jpg'); }
-  let cloudA = null, cloudB = null;
-  try { cloudA = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_clouds_2048.png'); } catch (_) {}
-  try { cloudB = await loadTexture(textureLoader, ASSET_ROOT + '/images/earth/earth_clouds_1024.png'); } catch (_) { cloudB = cloudA; }
-  setLoading(container, 'Подготовка лунной шахты…', 96);
-  return { moonTexture, earthTexture, cloudA, cloudB, rocketGltf, stationGltf };
+  const moonTexturePromise = loadTexture(
+    textureLoader,
+    ASSET_ROOT + '/images/earth/moon_1024.jpg'
+  ).catch(error => {
+    console.warn('[SpaceY Silo] Moon texture unavailable', error);
+    return null;
+  });
+  const earthTexturePromise = loadTexture(
+    textureLoader,
+    ASSET_ROOT + '/images/earth/earth_atmos_2048-summer.jpg'
+  ).catch(() => loadTexture(
+    textureLoader,
+    ASSET_ROOT + '/images/earth/earth_atmos_4096-winter.jpg'
+  ));
+  const rocketGltfPromise = loadGltf(gltfLoader, ASSET_ROOT + '/models/rocket.glb');
+  const [moonTexture, earthTexture, rocketGltf] = await Promise.all([
+    moonTexturePromise,
+    earthTexturePromise,
+    rocketGltfPromise
+  ]);
+  setLoading(container, 96);
+  return { moonTexture, earthTexture, rocketGltf };
 }

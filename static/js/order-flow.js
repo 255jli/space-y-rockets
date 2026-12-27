@@ -437,11 +437,10 @@ function initializeOrderFlow() {
     document.getElementById('payBtn')?.addEventListener('click', startDelivery);
     document.getElementById('editDeliveryBtn')?.addEventListener('click', editDelivery);
 
-    document.querySelectorAll('[data-demo-input]').forEach(input => {
+    const demoInputs = [...document.querySelectorAll('[data-demo-input]')];
+    demoInputs.forEach((input, index) => {
         const advanceOnInput = input.hasAttribute('data-demo-advance');
-        const nextInput = advanceOnInput
-            ? input.closest('.payment-fields')?.querySelectorAll('[data-demo-input]')[1]
-            : null;
+        const nextInput = advanceOnInput ? demoInputs[index + 1] : null;
         const showPresetText = () => {
             input.value = input.dataset.demoValue || '';
             nextInput?.focus();

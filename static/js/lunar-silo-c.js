@@ -1,18 +1,18 @@
-function makeSquadron(rocketGltf, quantity) {
+async function makeSquadron(rocketGltf, quantity, thisRunId) {
   const template = rocketGltf.scene;
   const size = centerModel(template);
   const longLen = Math.max(size.z, size.y, 0.001);
   const rocketScale = 0.88 / longLen;
-  const count = quantity || SQUADRON_COUNT;
+  const count = THREE.MathUtils.clamp(quantity || SQUADRON_COUNT, 1, 10);
   rockets = [];
   for (let i = 0; i < count; i++) {
+    if (thisRunId !== runId || disposed || !scene) return;
     const root = new THREE.Group();
     root.add(template.clone(true));
     root.scale.setScalar(rocketScale * (0.88 + (i % 3) * 0.05));
     root.position.copy(HATCH_POSITION);
     root.visible = false;
     scene.add(root);
-    if (window.__spaceYPerf?.shareMaterials) window.__spaceYPerf.shareMaterials(root);
     const trailCount = (window.__spaceYPerf?.segments?.trail) || 28;
     const trailPos = new Float32Array(trailCount * 3);
     const trailGeo = new THREE.BufferGeometry();
@@ -23,13 +23,16 @@ function makeSquadron(rocketGltf, quantity) {
     }));
     trail.visible = false;
     scene.add(trail);
-    const speed = 0.72 + (i * 0.035) + Math.random() * 0.04;
+    const speed = MIN_ROCKET_SPEED + (count > 1 ? i / (count - 1) * 0.36 : 0);
     rockets.push({
       root, trail, trailPos, history: [],
-      delay: 0.1 + i * 0.17 + Math.random() * 0.06,
+      delay: FIRST_ROCKET_DELAY + i * 0.14,
       speed, col: (i % 3) - 1, row: Math.floor(i / 3) - 1,
       roll: (Math.random() - 0.5) * 0.3, progress: 0
     });
+    if (i % 2 === 1 && i < count - 1) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
   }
 }
 
@@ -55,7 +58,7 @@ function setupRenderer(container) {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020308);
   scene.fog = new THREE.FogExp2(0x020308, 0.00055);
-  camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 250);
+  camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 1500);
   camera.position.copy(ORBIT_CAMERA_POSITION);
   camera.lookAt(ORBIT_CAMERA_TARGET);
   camState.smoothPos = ORBIT_CAMERA_POSITION.clone();
