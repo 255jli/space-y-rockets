@@ -1,23 +1,23 @@
 /**
- * SpaceY silo — SpaceX-style cinematic layer (post A–D)
- * Overrides stars / camera polish / engine glow / mission HUD only.
+ * SpaceY silo — cinematic layer (post A–D)
  */
 (function () {
   if (typeof THREE === 'undefined') return;
 
   if (typeof makeStars === 'function') {
     makeStars = function makeStarsCinematic() {
+      const span = typeof EARTH_MOON_DISTANCE === 'number' ? EARTH_MOON_DISTANCE : 80;
       const n = (window.__spaceYPerf?.segments?.stars) || 4200;
       const pos = new Float32Array(n * 3);
       const col = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
-        const r = 55 + Math.random() * 280;
+        const r = span * (1.5 + Math.random() * 2.2);
         const th = Math.random() * Math.PI * 2;
         const z = Math.random() * 2 - 1;
         const ring = Math.sqrt(Math.max(0, 1 - z * z));
         pos[i * 3] = Math.cos(th) * ring * r;
         pos[i * 3 + 1] = z * r;
-        pos[i * 3 + 2] = Math.sin(th) * ring * r - 20;
+        pos[i * 3 + 2] = Math.sin(th) * ring * r;
         const t = Math.random();
         col[i * 3] = 0.88 + t * 0.12;
         col[i * 3 + 1] = 0.90 + t * 0.08;
@@ -143,9 +143,8 @@
     else if (elapsed >= HATCH_OPEN_SECONDS) text = 'IGNITION';
     if (eye) eye.textContent = 'SPACEY // LUNAR SILO';
     if (line) line.textContent = text;
-    const show = elapsed < WHITEOUT_START + 0.25 && elapsed < END_CARD_START;
+    const show = elapsed < WHITEOUT_START && !mapsOpen;
     hud.classList.toggle('is-on', show);
-    if (elapsed >= END_CARD_START) hud.classList.remove('is-on');
   }
 
   if (typeof renderFrame === 'function') {
@@ -153,9 +152,11 @@
     renderFrame = function renderFrameCinematic() {
       const t = typeof clock !== 'undefined' && clock ? clock.elapsedTime : 0;
       prevRender();
+      if (typeof mapsOpen !== 'undefined' && mapsOpen && animationFrame) {
+        cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
+      }
       try { updateMissionHud(t); } catch (_) {}
     };
   }
-
-  console.info('[SpaceY Silo] cinematic layer online');
 })();
