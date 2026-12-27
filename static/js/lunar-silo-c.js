@@ -18,14 +18,17 @@ async function makeSquadron(rocketGltf, quantity, thisRunId) {
     const trailGeo = new THREE.BufferGeometry();
     trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
     const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
-      color: 0xff8833, size: 0.04, transparent: true, opacity: 0.75, depthWrite: false,
+      color: 0xffaa55, size: 0.055, transparent: true, opacity: 0.85, depthWrite: false,
       blending: THREE.AdditiveBlending, sizeAttenuation: true
     }));
     trail.visible = false;
     scene.add(trail);
+    const engine = new THREE.PointLight(0xff9a40, 0, 2.4, 2);
+    engine.position.set(0, 0, -0.35);
+    root.add(engine);
     const speed = MIN_ROCKET_SPEED + (count > 1 ? i / (count - 1) * 0.36 : 0);
     rockets.push({
-      root, trail, trailPos, history: [],
+      root, trail, trailPos, history: [], engine,
       delay: FIRST_ROCKET_DELAY + i * 0.14,
       speed, col: (i % 3) - 1, row: Math.floor(i / 3) - 1,
       roll: (Math.random() - 0.5) * 0.3, progress: 0
@@ -56,13 +59,14 @@ function makeHatchDust() {
 
 function setupRenderer(container) {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x020308);
-  scene.fog = new THREE.FogExp2(0x020308, 0.00055);
-  camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 1500);
+  scene.background = new THREE.Color(0x000000);
+  scene.fog = new THREE.FogExp2(0x000000, 0.00012);
+  camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 2000);
   camera.position.copy(ORBIT_CAMERA_POSITION);
   camera.lookAt(ORBIT_CAMERA_TARGET);
   camState.smoothPos = ORBIT_CAMERA_POSITION.clone();
   camState.smoothLook = ORBIT_CAMERA_TARGET.clone();
+  camState.fov = 38;
   const isMobile = !!(window.__spaceYPerf?.IS_MOBILE);
   renderer = new THREE.WebGLRenderer({
     canvas: container.querySelector('#globeCanvas'),
@@ -75,11 +79,14 @@ function setupRenderer(container) {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  scene.add(new THREE.HemisphereLight(0xb8ccff, 0x1a1210, 0.5));
-  const sun = new THREE.DirectionalLight(0xfff0dd, 2.7);
-  sun.position.set(-7, 9, 11);
+  renderer.toneMappingExposure = 1.05;
+  scene.add(new THREE.HemisphereLight(0xa8b8d8, 0x08060a, 0.28));
+  const sun = new THREE.DirectionalLight(0xfff4e6, 3.4);
+  sun.position.set(-12, 18, 8);
   scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x6a90ff, 0.35);
+  rim.position.set(8, -4, -10);
+  scene.add(rim);
   makeStars();
 }
 
