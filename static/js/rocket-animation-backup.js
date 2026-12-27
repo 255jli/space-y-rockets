@@ -1,6 +1,7 @@
 /**
  * SpaceY silo scene bootstrap
  * Modules A–D are eval'd (classic script scope) — no import.meta inside them.
+ * FX layer last: SpaceX-style cinematic polish without touching end-card flow.
  */
 const __siloScriptUrl = import.meta.url;
 const __siloBase = new URL('./', __siloScriptUrl).href;
@@ -20,7 +21,13 @@ async function loadText(path) {
   } catch (e) {
     console.warn('[SpaceY Silo] perf helpers skipped', e);
   }
-  const parts = ['lunar-silo-a.js', 'lunar-silo-b.js', 'lunar-silo-c.js', 'lunar-silo-d.js'];
+  const parts = [
+    'lunar-silo-a.js',
+    'lunar-silo-b.js',
+    'lunar-silo-c.js',
+    'lunar-silo-d.js',
+    'lunar-silo-fx.js'
+  ];
   let code = '';
   for (const p of parts) {
     code += await loadText(p) + '\n';
