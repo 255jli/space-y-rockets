@@ -32,6 +32,8 @@ const translations = {
         payDemo: 'Pay',
         returnHome: 'Return',
         sceneAria: 'Cinematic flight simulation',
+        loadingOrder: 'Loading your order',
+        unloadingOrder: 'Unloading your order',
         rocketTypeLaunch: 'Launch vehicle for payload deployment and orbital transport missions.',
         rocketTypePlatform: 'Orbital platform for communications and navigation.',
         rocketTypeLander: 'Landing module designed for precise planetary surface operations.',
@@ -75,6 +77,8 @@ const translations = {
         payDemo: 'Оплатить',
         returnHome: 'Вернуться',
         sceneAria: 'Кинематографическая симуляция полёта',
+        loadingOrder: 'Загружаем ваш заказ',
+        unloadingOrder: 'Разгружаем ваш заказ',
         rocketTypeLaunch: 'Ракетная система для вывода полезной нагрузки и транспортных миссий.',
         rocketTypePlatform: 'Орбитальная платформа для связи и навигации.',
         rocketTypeLander: 'Посадочный модуль для точной работы у поверхности планеты.',
@@ -118,6 +122,8 @@ const translations = {
         payDemo: '支付',
         returnHome: '返回',
         sceneAria: '电影感飞行模拟',
+        loadingOrder: '正在装载您的订单',
+        unloadingOrder: '正在卸载您的订单',
         rocketTypeLaunch: '用于有效载荷部署和轨道运输任务的运载火箭。',
         rocketTypePlatform: '用于通信和导航任务的轨道平台。',
         rocketTypeLander: '用于精准行星表面作业的着陆模块。',
@@ -138,6 +144,11 @@ window.SpaceY = {
 
 function setLanguage(language) {
     currentLanguage = translations[language] ? language : 'en';
+    try {
+        window.localStorage.setItem('spacey-language', currentLanguage);
+    } catch (error) {
+        console.warn('[SpaceY] Could not save the selected language', error);
+    }
     const messages = translations[currentLanguage];
     document.documentElement.lang = currentLanguage === 'zh' ? 'zh-CN' : currentLanguage;
 
@@ -228,6 +239,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Apply default language only if mission/order page has i18n nodes
     if (document.querySelector('[data-i18n], .rocket-description, #worldMap, .language-menu')) {
-        setLanguage('en');
+        let savedLanguage = 'en';
+        try {
+            savedLanguage = window.localStorage.getItem('spacey-language') || 'en';
+        } catch (error) {
+            console.warn('[SpaceY] Could not read the selected language', error);
+        }
+        setLanguage(savedLanguage);
     }
 });

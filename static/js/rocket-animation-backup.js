@@ -43,9 +43,43 @@ function revealFlightShell() {
   container.style.display = 'block';
   document.body.style.overflow = 'hidden';
   container.querySelector('.cinema-loading')?.classList.add('is-visible');
+  startLoadingMessageRotation(container);
 }
 
 let bootPromise = null;
+let loadingMessageTimer = null;
+
+function stopLoadingMessageRotation() {
+  if (loadingMessageTimer !== null) {
+    clearInterval(loadingMessageTimer);
+    loadingMessageTimer = null;
+  }
+}
+
+function startLoadingMessageRotation(container) {
+  stopLoadingMessageRotation();
+  const message = container.querySelector('.cinema-loading-message');
+  if (!message) return;
+
+  const getMessages = () => window.SpaceY?.getMessages?.() || {
+    loadingOrder: 'Loading your order',
+    unloadingOrder: 'Unloading your order'
+  };
+  let showLoading = true;
+  message.textContent = getMessages().loadingOrder;
+  loadingMessageTimer = window.setInterval(() => {
+    const loading = container.querySelector('.cinema-loading');
+    if (container.style.display === 'none' || !loading?.classList.contains('is-visible')) {
+      stopLoadingMessageRotation();
+      return;
+    }
+
+    const messages = getMessages();
+    message.textContent = showLoading ? messages.unloadingOrder : messages.loadingOrder;
+    showLoading = !showLoading;
+  }, 2000);
+}
+
 function bootScene() {
   if (bootPromise) return bootPromise;
   bootPromise = (async () => {
@@ -77,9 +111,11 @@ function queuedStart() {
     if (typeof start === 'function' && start !== queuedStart) start();
   }).catch(error => {
     console.error('[SpaceY Silo] failed to assemble scene', error);
+    stopLoadingMessageRotation();
     const container = document.getElementById('animationContainer');
     const message = container?.querySelector('.cinema-loading-message');
-    if (message) message.textContent = 'Не удалось загрузить 3D-сцену.';
+    const sceneError = window.SpaceY?.getMessages?.().sceneError;
+    if (message) message.textContent = sceneError || 'The 3D scene could not be loaded.';
   });
 }
 
