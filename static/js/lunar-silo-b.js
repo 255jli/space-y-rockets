@@ -186,7 +186,8 @@ function addEarthClouds(cloudTexture) {
     })
   );
   clouds.position.copy(EARTH_POSITION);
-  clouds.userData.cloudSpeed = 0.012;
+  clouds.quaternion.copy(earth.quaternion);
+  clouds.userData.cloudSpeed = 0;
   scene.add(clouds);
   earthClouds.push(clouds);
 }
@@ -202,24 +203,15 @@ function makeEarth(earthTexture) {
 
   const lat = THREE.MathUtils.degToRad(landingLatitude);
   const lon = THREE.MathUtils.degToRad(landingLongitude);
-  landingNormal.set(
+  const localLanding = new THREE.Vector3(
     Math.cos(lat) * Math.sin(lon),
     Math.sin(lat),
     -Math.cos(lat) * Math.cos(lon)
   ).normalize();
-  landingPoint.copy(EARTH_POSITION).addScaledVector(landingNormal, EARTH_RADIUS);
-  routeArcRotation.setFromUnitVectors(EARTH_APPROACH_NORMAL, landingNormal);
-  const approachDistance = HATCH_POSITION.distanceTo(EARTH_APPROACH_POINT);
-  const arcDistance = Math.acos(THREE.MathUtils.clamp(
-    EARTH_APPROACH_NORMAL.dot(landingNormal),
-    -1,
-    1
-  )) * EARTH_RADIUS;
-  routeApproachProgress = THREE.MathUtils.clamp(
-    approachDistance / (approachDistance + arcDistance),
-    0.8,
-    0.98
-  );
+  earth.quaternion.setFromUnitVectors(localLanding, EARTH_APPROACH_NORMAL);
+  landingNormal.copy(EARTH_APPROACH_NORMAL);
+  landingPoint.copy(EARTH_POSITION).addScaledVector(EARTH_APPROACH_NORMAL, EARTH_RADIUS);
+  routeApproachProgress = 1;
 
   earthAtmosphere = new THREE.Mesh(
     new THREE.SphereGeometry(EARTH_RADIUS * 1.055, 48, 32),
@@ -235,8 +227,7 @@ function makeEarth(earthTexture) {
     new THREE.SphereGeometry(0.065, 12, 8),
     new THREE.MeshBasicMaterial({ color: COL.beacon, toneMapped: false })
   );
-  landingMarker.position.copy(landingPoint)
-    .addScaledVector(landingNormal, 0.055);
+  landingMarker.position.copy(landingPoint).addScaledVector(EARTH_APPROACH_NORMAL, 0.055);
   scene.add(landingMarker);
 }
 
