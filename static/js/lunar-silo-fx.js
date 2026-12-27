@@ -77,20 +77,91 @@
       prevSq(elapsed);
       if (!rockets) return;
       rockets.forEach(rocket => {
-        if (!rocket.root?.visible) {
+        const burning = !!rocket.root?.visible && rocket.progress < 0.92;
+        if (!burning) {
           if (rocket.engine) rocket.engine.intensity = 0;
+          if (rocket.plume) rocket.plume.visible = false;
           return;
         }
         const p = rocket.progress || 0;
+        const flicker = 0.94 + 0.06 * Math.sin(elapsed * 37 + rocket.flamePhase);
         if (rocket.engine) {
-          rocket.engine.intensity = p < 0.92 ? 2.8 + (1 - p) * 3.5 : 0;
+          rocket.engine.intensity = (2.1 + (1 - p) * 2.2) * flicker;
+        }
+        if (rocket.plume) {
+          rocket.plume.visible = true;
+          rocket.plume.scale.z = 0.96 + 0.08 * Math.sin(elapsed * 23 + rocket.flamePhase);
+          rocket.exhaustMaterials?.forEach(layer => {
+            layer.material.uniforms.uTime.value = elapsed;
+            layer.material.uniforms.uOpacity.value =
+              layer.opacity * (1 - p * 0.48) * flicker;
+          });
         }
         if (rocket.trail?.material) {
-          rocket.trail.material.opacity = 0.12 + (1 - p) * 0.78;
-          rocket.trail.material.color.setHex(0xffaa55);
+          rocket.trail.material.opacity = 0.06 + (1 - p) * 0.3;
+          rocket.trail.material.color.setHex(0xff8a50);
         }
       });
     };
+  }
+
+  function createExhaustLayer(modelLength, length, nozzleRadius, tipRadius, color, opacity, phase) {
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uOpacity: { value: opacity },
+        uColor: { value: new THREE.Color(color) },
+        uPhase: { value: phase }
+      },
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vFacing;
+        void main() {
+          vUv = uv;
+          vec3 point = position;
+          float wave = sin(uTime * 28.0 + uv.y * 47.0 + uv.x * 6.28318) * 0.018;
+          point.x += cos(uv.x * 6.28318) * wave * uv.y;
+          point.z += sin(uv.x * 6.28318) * wave * uv.y;
+          vec4 viewPosition = modelViewMatrix * vec4(point, 1.0);
+          vec3 viewNormal = normalize(normalMatrix * normal);
+          vFacing = abs(dot(viewNormal, normalize(-viewPosition.xyz)));
+          gl_Position = projectionMatrix * viewPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uOpacity;
+        uniform float uPhase;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying float vFacing;
+        void main() {
+          float axial = sin(3.14159265 * clamp(vUv.y, 0.0, 1.0));
+          float edge = smoothstep(0.015, 0.48, vFacing);
+          float flicker = 0.88 + 0.12 * sin(uTime * 34.0 + vUv.y * 61.0 + uPhase);
+          float alpha = pow(max(axial, 0.0), 0.7) * edge * uOpacity * flicker;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const geometry = new THREE.CylinderGeometry(
+      tipRadius * modelLength,
+      nozzleRadius * modelLength,
+      length * modelLength,
+      16,
+      8,
+      true
+    );
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.z = -length * modelLength * 0.5;
+    return { mesh, material, opacity };
   }
 
   if (typeof makeSquadron === 'function') {
@@ -100,9 +171,23 @@
       (rockets || []).forEach(rocket => {
         if (rocket.engine || !rocket.root) return;
         const engine = new THREE.PointLight(0xff9a40, 0, 2.4, 2);
-        engine.position.set(0, 0, -0.35);
+        engine.position.set(0, 0, rocket.exhaustZ || -0.35);
         rocket.root.add(engine);
         rocket.engine = engine;
+      });
+      if (thisRunId !== runId || disposed) return;
+      (rockets || []).forEach((rocket, index) => {
+        if (!rocket.root || rocket.plume) return;
+        rocket.flamePhase = index * 1.73;
+        rocket.plume = new THREE.Group();
+        rocket.plume.position.z = rocket.exhaustZ || -0.35;
+        rocket.root.add(rocket.plume);
+        rocket.exhaustMaterials = [
+          createExhaustLayer(rocket.modelLength || 1, 1.45, 0.025, 0.3, 0xff542b, 0.32, rocket.flamePhase),
+          createExhaustLayer(rocket.modelLength || 1, 0.72, 0.008, 0.055, 0xffe2b4, 0.72, rocket.flamePhase + 2.1)
+        ];
+        rocket.exhaustMaterials.forEach(layer => rocket.plume.add(layer.mesh));
+        rocket.plume.visible = false;
       });
     };
   }

@@ -203,10 +203,11 @@ function makeEarth(earthTexture) {
 
   const lat = THREE.MathUtils.degToRad(landingLatitude);
   const lon = THREE.MathUtils.degToRad(landingLongitude);
+  // Match the equirectangular map texture's UV orientation on SphereGeometry.
   const localLanding = new THREE.Vector3(
-    Math.cos(lat) * Math.sin(lon),
+    Math.cos(lat) * Math.cos(lon),
     Math.sin(lat),
-    -Math.cos(lat) * Math.cos(lon)
+    -Math.cos(lat) * Math.sin(lon)
   ).normalize();
   earth.quaternion.setFromUnitVectors(localLanding, EARTH_APPROACH_NORMAL);
   landingNormal.copy(EARTH_APPROACH_NORMAL);

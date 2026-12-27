@@ -215,7 +215,7 @@ function openMapsFrame() {
   ensureMapsStyle();
   mapsOpen = true;
   const query = landingLatitude.toFixed(5) + ',' + landingLongitude.toFixed(5);
-  const src = 'https://maps.google.com/maps?q=' + encodeURIComponent(query) + '&z=14&output=embed';
+  const src = 'https://maps.google.com/maps?q=' + encodeURIComponent(query) + '&z=9&output=embed';
   const layer = document.createElement('div');
   layer.className = 'cinema-maps';
   layer.innerHTML =

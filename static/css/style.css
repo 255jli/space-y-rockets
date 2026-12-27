@@ -1448,6 +1448,7 @@ button {
     justify-content: center;
     gap: 24px;
     padding: 28px;
+    background: #000;
     color: #fff;
     opacity: 0;
     text-align: center;

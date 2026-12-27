@@ -2,6 +2,7 @@ async function makeSquadron(rocketGltf, quantity, thisRunId) {
   const template = rocketGltf.scene;
   const size = centerModel(template);
   const longLen = Math.max(size.z, size.y, 0.001);
+  const exhaustZ = -Math.max(size.z, 0.001) * 0.52;
   const rocketScale = 0.88 / longLen;
   const count = THREE.MathUtils.clamp(quantity || SQUADRON_COUNT, 1, 10);
   rockets = [];
@@ -24,11 +25,11 @@ async function makeSquadron(rocketGltf, quantity, thisRunId) {
     trail.visible = false;
     scene.add(trail);
     const engine = new THREE.PointLight(0xff9a40, 0, 2.4, 2);
-    engine.position.set(0, 0, -0.35);
+    engine.position.set(0, 0, exhaustZ);
     root.add(engine);
     const speed = MIN_ROCKET_SPEED + (count > 1 ? i / (count - 1) * 0.36 : 0);
     rockets.push({
-      root, trail, trailPos, history: [], engine,
+      root, trail, trailPos, history: [], engine, modelLength: longLen, exhaustZ,
       delay: FIRST_ROCKET_DELAY + i * 0.14,
       speed, col: (i % 3) - 1, row: Math.floor(i / 3) - 1,
       roll: (Math.random() - 0.5) * 0.3, progress: 0
